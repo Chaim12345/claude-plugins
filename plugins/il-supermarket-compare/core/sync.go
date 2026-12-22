@@ -281,16 +281,16 @@ func (s *Syncer) fetch(ctx context.Context, p Portal, st StoreRef, raw, kind str
 		return "", "", err
 	}
 	s.emit(Event{Phase: "download", Store: st.key(), File: f.Name, Bytes: n, Millis: time.Since(t).Milliseconds()})
-	pruneOld(raw, st.Chain+"_", storeTag(st.StoreID), kind, dst)
+	pruneOld(raw, st.Chain+"_", st.StoreID, kind, dst)
 	return dst, f.Name, nil
 }
 
 // pruneOld deletes this store's older downloads of one kind (PriceFull or PromoFull) so the phone doesn't fill up.
-func pruneOld(dir, prefix, tag, kind, keep string) {
+func pruneOld(dir, prefix, storeID, kind, keep string) {
 	ents, _ := os.ReadDir(dir)
 	for _, e := range ents {
 		p := filepath.Join(dir, e.Name())
-		if p != keep && strings.HasPrefix(e.Name(), prefix) && strings.Contains(e.Name(), tag) && strings.Contains(e.Name(), kind) {
+		if p != keep && strings.HasPrefix(e.Name(), prefix) && forStore(e.Name(), storeID) && strings.Contains(e.Name(), kind) {
 			os.Remove(p)
 		}
 	}

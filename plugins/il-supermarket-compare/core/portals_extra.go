@@ -178,7 +178,7 @@ func (b *bina) latest(ctx context.Context, fileType, kind, storeID string) (File
 	}
 	var mine []FileRef
 	for _, f := range l {
-		if hasPrefixFold(f.Name, kind) && strings.Contains(f.Name, storeTag(storeID)) {
+		if hasPrefixFold(f.Name, kind) && forStore(f.Name, storeID) {
 			mine = append(mine, f)
 		}
 	}
@@ -295,7 +295,7 @@ func (p *publishPrice) latest(ctx context.Context, kind, storeID string) (FileRe
 	}
 	var mine []FileRef
 	for _, f := range idx {
-		if hasPrefixFold(f.Name, kind) && strings.Contains(f.Name, storeTag(storeID)) {
+		if hasPrefixFold(f.Name, kind) && forStore(f.Name, storeID) {
 			mine = append(mine, f)
 		}
 	}
@@ -393,7 +393,7 @@ func (l *laibcatalog) latest(ctx context.Context, kind, storeID string) (FileRef
 	}
 	var mine []FileRef
 	for _, f := range fs {
-		if hasPrefixFold(f.Name, kind) && strings.Contains(f.Name, storeTag(storeID)) {
+		if hasPrefixFold(f.Name, kind) && forStore(f.Name, storeID) {
 			mine = append(mine, f)
 		}
 	}
@@ -482,7 +482,7 @@ func (w *wolt) latest(ctx context.Context, kind, storeID string) (FileRef, error
 	}
 	var mine []FileRef
 	for _, f := range fs {
-		if hasPrefixFold(f.Name, kind) && strings.Contains(f.Name, storeTag(storeID)) {
+		if hasPrefixFold(f.Name, kind) && forStore(f.Name, storeID) {
 			mine = append(mine, f)
 		}
 	}
@@ -631,7 +631,7 @@ func (h *haziHinam) latest(ctx context.Context, listType, kind, storeID string) 
 		}
 		var mine []FileRef
 		for _, f := range fs {
-			if hasPrefixFold(f.Name, kind) && strings.Contains(f.Name, storeTag(storeID)) {
+			if hasPrefixFold(f.Name, kind) && forStore(f.Name, storeID) {
 				mine = append(mine, f)
 			}
 		}
@@ -761,7 +761,6 @@ func (cm *cityMarketShops) LatestPromoFull(ctx context.Context, storeID string) 
 
 // latest is the newest full-size file of the kind for the store: today's listing, then yesterday's.
 func (cm *cityMarketShops) latest(ctx context.Context, typ, kind, storeID string) (FileRef, error) {
-	tag := storeTag(storeID)
 	for _, day := range []string{"", time.Now().AddDate(0, 0, -1).Format("2006-01-02")} {
 		l, err := cm.list(ctx, typ, "1", day)
 		if err != nil {
@@ -769,7 +768,7 @@ func (cm *cityMarketShops) latest(ctx context.Context, typ, kind, storeID string
 		}
 		var big []FileRef
 		for _, f := range l {
-			if hasPrefixFold(f.Name, kind) && strings.Contains(f.Name, tag) && f.kb >= cityShopsFullKB {
+			if hasPrefixFold(f.Name, kind) && forStore(f.Name, storeID) && f.kb >= cityShopsFullKB {
 				big = append(big, f.FileRef)
 			}
 		}
@@ -855,7 +854,7 @@ func (n *netivHesed) find(ctx context.Context, kind, storeID string) (FileRef, e
 			if !hasPrefixFold(f.Name, kind) || (kind == "Price" && hasPrefixFold(f.Name, "PriceFull")) || (kind == "Promo" && hasPrefixFold(f.Name, "PromoFull")) {
 				continue
 			}
-			if storeID == "" || strings.Contains(f.Name, storeTag(storeID)) {
+			if storeID == "" || forStore(f.Name, storeID) {
 				mine = append(mine, f)
 			}
 		}

@@ -281,7 +281,7 @@ func TestFetchPromoMissingIsNotFatal(t *testing.T) {
 	// Pruning one kind keeps the other kind's file.
 	os.WriteFile(filepath.Join(dir, "fake_PromoFull1-001-005-20261111-030000.gz"), nil, 0o644)
 	os.WriteFile(filepath.Join(dir, "fake_PromoFull1-001-005-20261112-030000.gz"), nil, 0o644)
-	pruneOld(dir, "fake_", storeTag("5"), "PromoFull", filepath.Join(dir, "fake_PromoFull1-001-005-20261112-030000.gz"))
+	pruneOld(dir, "fake_", "5", "PromoFull", filepath.Join(dir, "fake_PromoFull1-001-005-20261112-030000.gz"))
 	ents, _ := os.ReadDir(dir)
 	if len(ents) != 2 {
 		t.Errorf("after prune: %v", ents)

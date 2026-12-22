@@ -140,8 +140,19 @@ func TestNewestAndStoreTag(t *testing.T) {
 			t.Errorf("fileStamp(%s) = %s, want %s", name, got, want)
 		}
 	}
-	if storeTag("16") != "-016-" || storeTag("731") != "-731-" {
-		t.Errorf("storeTag")
+	for name, want := range map[string]map[string]bool{
+		"PriceFull7290058140886-001-016-20261222-060000.gz":           {"16": true, "016": true, "1": false, "6": false},
+		"PriceFull7290058140886-001-737-20261222-060000.gz":           {"737": true, "1": false}, // sub-chain 001 is not branch 1
+		"shufersal_PriceFull7290027600007-002-241-20261222-030000.gz": {"241": true, "2": false},
+		"PriceFull7290785400000-104-202611120630.gz":                  {"104": true, "4": false},
+		"Stores7290696200003-000-202611120600.xml":                    {"0": true},
+		"PriceFull7290058140886-20261222.gz":                          {"1": false},
+	} {
+		for id, ok := range want {
+			if forStore(name, id) != ok {
+				t.Errorf("forStore(%s, %s) = %v, want %v", name, id, !ok, ok)
+			}
+		}
 	}
 }
 

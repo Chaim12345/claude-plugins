@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -140,10 +141,27 @@ func newest(files []FileRef) FileRef {
 	return files[len(files)-1]
 }
 
-func storeTag(storeID string) string {
-	n := 0
-	fmt.Sscanf(storeID, "%d", &n)
-	return fmt.Sprintf("-%03d-", n)
+// dateSegRx matches the date (or date and time) part of a published file's name.
+var dateSegRx = regexp.MustCompile(`^20\d{6}(\d{4,6})?$`)
+
+// forStore reports whether a published file belongs to the branch. Names are
+// <kind><chain>-<subchain>-<store>-<date>[-<time>] or <kind><chain>-<store>-<datetime>, so the branch
+// is the part just before the date. Searching for "-001-" anywhere also hit sub-chain 001 and gave
+// branch 1 another branch's prices.
+func forStore(name, storeID string) bool {
+	want, err := strconv.Atoi(storeID)
+	if err != nil {
+		return false
+	}
+	base, _, _ := strings.Cut(name, ".")
+	parts := strings.Split(base, "-")
+	for i := 2; i < len(parts); i++ {
+		if dateSegRx.MatchString(parts[i]) {
+			got, err := strconv.Atoi(parts[i-1])
+			return err == nil && got == want
+		}
+	}
+	return false
 }
 
 // ---------------- Shufersal ----------------
@@ -369,10 +387,9 @@ func (p *publishedPrices) latest(ctx context.Context, kind, storeID string) (Fil
 	if err != nil {
 		return FileRef{}, err
 	}
-	tag := storeTag(storeID)
 	var mine []FileRef
 	for _, f := range l {
-		if strings.Contains(f.Name, tag) && strings.Contains(strings.ToLower(f.Name), strings.ToLower(kind)) {
+		if forStore(f.Name, storeID) && strings.Contains(strings.ToLower(f.Name), strings.ToLower(kind)) {
 			mine = append(mine, f)
 		}
 	}
