@@ -45,8 +45,11 @@ type Store struct {
 	mu   sync.RWMutex
 	rows map[string]Row
 	n    int // lines in the file
+	once sync.Once
 }
 
+// OpenStore only checks that the records can be read: they are loaded on first use, so that opening
+// the app does not wait for tens of thousands of them.
 func OpenStore(dir string) (*Store, error) {
 	s := &Store{path: filepath.Join(dir, "ai-records.jsonl"), rows: map[string]Row{}}
 	f, err := os.Open(s.path)
@@ -56,26 +59,38 @@ func OpenStore(dir string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 1<<16), 1<<20)
-	for sc.Scan() {
-		var r Row
-		if json.Unmarshal(sc.Bytes(), &r) == nil && r.Code != "" && r.Rec != nil {
-			s.rows[r.Code] = r
+	return s, f.Close()
+}
+
+func (s *Store) load() {
+	s.once.Do(func() {
+		f, err := os.Open(s.path)
+		if err != nil {
+			return
 		}
-		s.n++
-	}
-	if s.n > 2*len(s.rows)+1000 {
-		s.Compact()
-	}
-	return s, nil
+		defer f.Close()
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		sc := bufio.NewScanner(f)
+		sc.Buffer(make([]byte, 1<<16), 1<<20)
+		for sc.Scan() {
+			var r Row
+			if json.Unmarshal(sc.Bytes(), &r) == nil && r.Code != "" && r.Rec != nil {
+				s.rows[r.Code] = r
+			}
+			s.n++
+		}
+		if s.n > 2*len(s.rows)+1000 {
+			s.compact()
+		}
+	})
 }
 
 func (s *Store) Put(rows []Row) error {
 	if len(rows) == 0 {
 		return nil
 	}
+	s.load()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	f, err := os.OpenFile(s.path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
@@ -95,8 +110,13 @@ func (s *Store) Put(rows []Row) error {
 }
 
 func (s *Store) Compact() error {
+	s.load()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.compact()
+}
+
+func (s *Store) compact() error {
 	tmp := s.path + ".tmp"
 	f, err := os.Create(tmp)
 	if err != nil {
@@ -126,6 +146,7 @@ func (s *Store) Compact() error {
 }
 
 func (s *Store) Clear() error {
+	s.load() // or a load still to come would bring the records back
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.rows, s.n = map[string]Row{}, 0
@@ -136,10 +157,11 @@ func (s *Store) Clear() error {
 	return err
 }
 
-func (s *Store) Len() int { s.mu.RLock(); defer s.mu.RUnlock(); return len(s.rows) }
+func (s *Store) Len() int { s.load(); s.mu.RLock(); defer s.mu.RUnlock(); return len(s.rows) }
 
 // Records: code -> record, for the catalog index.
 func (s *Store) Records() map[string]*shop.Record {
+	s.load()
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	out := make(map[string]*shop.Record, len(s.rows))
@@ -154,6 +176,7 @@ type Item struct{ Code, Name, Maker, Cat string }
 
 // Delta: the products with no record, or one made from another name; most-sold first is the caller's order.
 func (s *Store) Delta(items []Item) []Item {
+	s.load()
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	var out []Item

@@ -252,6 +252,8 @@ type ProductView struct {
 	Watched  bool       `json:"watched"`
 	Listed   []string   `json:"listed"` // branches listing it without a price
 	Odd      []string   `json:"odd"`    // prices set aside as errors
+	History  []string   `json:"history"`
+	Target   string     `json:"target"` // notify only at or under this price; "" = on any drop
 }
 
 type PriceRow struct {
@@ -273,7 +275,7 @@ var noteLabel = map[string]string{"basket_min": "בקנייה מעל סכום", 
 func (e *Engine) Product(code string) ProductView {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	v := ProductView{Code: code, Facts: []string{}, Rows: []PriceRow{}, Listed: []string{}, Odd: []string{}}
+	v := ProductView{Code: code, Facts: []string{}, Rows: []PriceRow{}, Listed: []string{}, Odd: []string{}, History: []string{}}
 	if e.ix == nil {
 		return v
 	}
@@ -289,6 +291,10 @@ func (e *Engine) Product(code string) ProductView {
 	v.Found, v.Name, v.Weighted, v.Qty, v.Watched = true, p.Name, p.Weighted, e.st.Cart[code], slices.Contains(e.st.Watch, code)
 	if e.st.Images {
 		v.Img = e.imgURL(p)
+	}
+	v.History = e.history(code, 8)
+	if t := e.st.Targets[code]; t > 0 && v.Watched {
+		v.Target = shop.Money(float64(t))
 	}
 	switch {
 	case p.Weighted && p.Picks != nil:
@@ -368,6 +374,9 @@ func (e *Engine) Product(code string) ProductView {
 				r.Chg = "המחיר עודכן לפני " + strconv.Itoa(d) + " ימים"
 			}
 		}
+		if old := e.oldFile(i); old != "" && !r.stale {
+			r.Stale = old
+		}
 		bestUnit := math.Inf(1)
 		for _, pr := range e.ix.Promos(i, code, now) {
 			t := shop.DealText(pr)
@@ -424,6 +433,7 @@ type CartView struct {
 	SplitStores int        `json:"splitStores"`
 	Saving      string     `json:"saving"` // cheapest vs dearest complete basket
 	Common      int        `json:"common"`
+	Pair        *PairView  `json:"pair,omitempty"`
 }
 
 type CartLine struct {
@@ -449,6 +459,7 @@ type CartRow struct {
 	Missing []string `json:"missing"`
 	Doubt   []string `json:"doubt"`
 	Best    bool     `json:"best"`
+	Old     string   `json:"old"` // "מחירון מ־12.12" when the branch's file is behind the others
 }
 
 func (e *Engine) Cart() CartView {
@@ -476,7 +487,7 @@ func (e *Engine) Cart() CartView {
 	for k, r := range cmp.Rows {
 		s := e.ix.Stores[r.Store]
 		row := CartRow{StoreID: s.ID, Store: e.ix.StoreName(r.Store), Km: e.km(s), Total: shop.Money(float64(r.Total)), Shelf: shop.Money(float64(r.Shelf)),
-			Deals: r.Deals, Missing: r.Missing, Doubt: r.Doubt, Best: k == 0}
+			Deals: r.Deals, Missing: r.Missing, Doubt: r.Doubt, Best: k == 0, Old: e.oldFile(r.Store)}
 		if s.Lat != nil && s.Lon != nil {
 			row.Lat, row.Lon = *s.Lat, *s.Lon
 		}
@@ -492,6 +503,7 @@ func (e *Engine) Cart() CartView {
 		}
 	}
 	v.Split, v.SplitStores, v.Common = shop.Money(float64(cmp.Split)), cmp.SplitStores, cmp.Common
+	v.Pair = e.pair(cmp)
 	return v
 }
 
@@ -707,7 +719,9 @@ func (e *Engine) Home() HomeView {
 	for c, n := range e.st.Freq {
 		fs = append(fs, fc{c, n})
 	}
-	sort.Slice(fs, func(a, b int) bool { return fs[a].n > fs[b].n })
+	sort.Slice(fs, func(a, b int) bool { // ties by code, or the row would reshuffle on every refresh
+		return fs[a].n > fs[b].n || fs[a].n == fs[b].n && fs[a].c < fs[b].c
+	})
 	for _, f := range fs {
 		if p := e.ix.ByCode[f.c]; p != nil {
 			if pi := p.PriceInfo(act); pi.Lo >= 0 {

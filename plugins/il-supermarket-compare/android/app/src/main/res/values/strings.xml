@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">סל זול</string>
+    <string name="shortcut_shop">קנייה בחנות</string>
+    <string name="shortcut_paste">הדבקת רשימה</string>
+    <string name="shortcut_deals">מבצעים</string>
+    <string name="shortcut_cart">הסל שלי</string>
 </resources>

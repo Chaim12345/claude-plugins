@@ -378,20 +378,33 @@ func (ix *Index) Search(q string, o SearchOpts) []Hit {
 		}
 		sort.SliceStable(out, func(a, b int) bool { return gap(out[a]) > gap(out[b]) })
 	case "unit":
-		sort.SliceStable(out, func(a, b int) bool {
-			ua, oka := out[a].Unit()
-			ub, okb := out[b].Unit()
-			if oka != okb {
-				return oka
+		// reading a pack size out of a name is slow: once per product, not twice per comparison
+		type priced struct {
+			h  Hit
+			u  UnitPrice
+			ok bool
+		}
+		list := make([]priced, len(out))
+		for i, h := range out {
+			u, ok := h.Unit()
+			list[i] = priced{h, u, ok}
+		}
+		sort.SliceStable(list, func(a, b int) bool {
+			x, y := list[a], list[b]
+			if x.ok != y.ok {
+				return x.ok
 			}
-			if !oka {
+			if !x.ok {
 				return false
 			}
-			if ua.Kind != ub.Kind {
-				return ua.Kind < ub.Kind
+			if x.u.Kind != y.u.Kind {
+				return x.u.Kind < y.u.Kind
 			}
-			return ua.Agorot < ub.Agorot
+			return x.u.Agorot < y.u.Agorot
 		})
+		for i, x := range list {
+			out[i] = x.h
+		}
 	default: // popular: sold in more branches first; a name starting with the query first
 		first := ""
 		if len(terms) > 0 {

@@ -102,7 +102,8 @@ fun AppRoot() {
     LaunchedEffect(startTab, st != null, start != null, crash.isEmpty()) {
         val t = startTab
         if (t != null && st?.place != null && start != null && crash.isEmpty()) {
-            runCatching { nav.navigate(t) }
+            // a tab opens as the bottom bar opens it, so that "home" still goes home afterwards
+            runCatching { if (tabs.any { it.route == t }) nav.navigate(t) { popUpTo("home") { saveState = true }; launchSingleTop = true } else nav.navigate(t) }
             startTab = null
         }
     }

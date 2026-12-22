@@ -1,6 +1,8 @@
 # סל זול – Android builds
 
-## `salzol-native.apk` — the current app (Go engine, native screens), version 2.1
+## `salzol-native.apk` — the current app (Go engine, native screens), version 2.2
+
+- New in 2.2: price history on the product page, a notice at a target price, a two-branch split of the basket, a warning on branches with older price files, launcher shortcuts, and less writing and redrawing on each tap. Installs over 2.1.
 
 - 64-bit ARM phones. Built with `android/build-go.sh` (`TARGETS=android/arm64`) and `./gradlew assembleRelease`.
 - Signed with a release key that is kept outside this repository (set `SALZOL_KEYSTORE` and `SALZOL_KEYSTORE_PASSWORD` when building). **Versions before 2.1 were signed with throwaway keys, so uninstall the old app before installing this one; the cart, lists and settings are lost once.** Later versions signed with the same key install over it.

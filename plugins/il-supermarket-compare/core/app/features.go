@@ -87,7 +87,17 @@ func (e *Engine) diff(old, nw *shop.Index) {
 			continue
 		}
 		before, after := lowest(op, old, act, nw), p.PriceInfo(act)
-		if before > 0 && after.Lo > 0 && after.Lo < before {
+		if after.Lo <= 0 {
+			continue
+		}
+		target := int32(e.st.Targets[code])
+		switch {
+		case target > 0: // only when the price first gets there
+			if after.Lo <= target && (before <= 0 || before > target) {
+				e.st.Notices = append(e.st.Notices, Notice{At: time.Now().Unix(), Code: code, Title: "הגיע למחיר שחיכיתם לו: " + p.Name,
+					Body: fmt.Sprintf("%s ₪ ב%s", shop.Money(float64(after.Lo)), nw.StoreName(after.At))})
+			}
+		case before > 0 && after.Lo < before:
 			pct := int(math.Round((1 - float64(after.Lo)/float64(before)) * 100))
 			e.st.Notices = append(e.st.Notices, Notice{At: time.Now().Unix(), Code: code, Title: "ירידת מחיר: " + p.Name,
 				Body: fmt.Sprintf("%s ₪ במקום %s ₪ (−%d%%) ב%s", shop.Money(float64(after.Lo)), shop.Money(float64(before)), pct, nw.StoreName(after.At))})

@@ -256,6 +256,13 @@ fun ProductScreen(nav: NavHostController, code: String) {
                     p.odd.forEach { Hint("מחיר חריג: $it", P.warn) }
                 }
             }
+            if (p.watched) item { TargetPrice(p) }
+            if (p.history.isNotEmpty()) item {
+                Panel {
+                    Text("שינויי מחיר אחרונים", fontWeight = FontWeight.Bold, color = P.ink)
+                    p.history.forEach { Text(it, fontSize = 12.5.sp, color = P.ink2) }
+                }
+            }
             items(p.rows) { r ->
                 Column(Modifier.fillMaxWidth().background(P.surface, Round).padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -283,6 +290,35 @@ fun ProductScreen(nav: NavHostController, code: String) {
     }
 }
 }
+}
+
+/** A followed product: notify on any drop, or only once it costs this much or less. */
+@Composable
+private fun TargetPrice(p: ProductView) {
+    val scope = rememberCoroutineScope()
+    var open by rememberSaveable { mutableStateOf(false) }
+    var text by rememberSaveable { mutableStateOf("") }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val askNotify = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+    fun save(agorot: Int) {
+        open = false
+        if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        scope.launch { Go.setTarget(p.code, agorot); Bus.poke() }
+    }
+    OutlinedButton(onClick = { text = p.target; open = true }, Modifier.fillMaxWidth()) {
+        Text(if (p.target.isEmpty()) "תודיעו לי רק מתחת למחיר…" else "התראה כשיגיע ל־${p.target} ₪ · שינוי")
+    }
+    if (open) AlertDialog(onDismissRequest = { open = false }, title = { Text("מאיזה מחיר להודיע?") },
+        text = {
+            OutlinedTextField(text, { text = it }, singleLine = true, suffix = { Text("₪") },
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+        },
+        confirmButton = {
+            val price = text.replace(',', '.').toDoubleOrNull()
+            TextButton(enabled = price != null && price > 0 && price < 100_000, onClick = { save(Math.round(price!! * 100).toInt()) }) { Text("שמירה") }
+        },
+        dismissButton = { TextButton(onClick = { save(0) }) { Text("כל ירידה") } })
 }
 
 // ---------------------------------------------------------------- cart
@@ -317,7 +353,20 @@ fun CartScreen(nav: NavHostController) {
                         Text("${best.total} ₪" + if (best.missing.isNotEmpty()) " · חסרים ${best.missing.size}" else "", color = P.brandInk, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
                     }
                     if (c.saving.isNotEmpty()) Text("חוסכים ${c.saving} ₪ מול הסניף היקר", color = P.brandInk, fontSize = 13.sp)
-                    if (c.splitStores > 1) Text("קנייה בכל מוצר בסניף הזול שלו: ${c.split} ₪ ב־${c.splitStores} סניפים", color = P.brandInk, fontSize = 13.sp)
+                    // with two stops already shown below, this line only adds something for more than two
+                    if (c.splitStores > if (c.pair == null) 1 else 2) Text("קנייה בכל מוצר בסניף הזול שלו: ${c.split} ₪ ב־${c.splitStores} סניפים", color = P.brandInk, fontSize = 13.sp)
+                }
+            }
+            c.pair?.let { two ->
+                item {
+                    Panel {
+                        Text("שווה לעצור בשני סניפים: ${two.total} ₪", fontWeight = FontWeight.ExtraBold, color = P.ink)
+                        if (two.more > 0) Text(if (two.more == 1) "כולל מוצר אחד שחסר בסניף הטוב ביותר" else "כולל ${two.more} מוצרים שחסרים בסניף הטוב ביותר", fontSize = 13.sp, color = P.good, fontWeight = FontWeight.Bold)
+                        if (two.saving.isNotEmpty()) Text("חוסכים ${two.saving} ₪ מול הסניף הזול ביותר", fontSize = 13.sp, color = P.good, fontWeight = FontWeight.Bold)
+                        Text("ב${two.b}: ${two.atB.joinToString(", ")}", fontSize = 13.sp, color = P.ink)
+                        Text("כל השאר ב${two.a}", fontSize = 13.sp, color = P.ink)
+                        if (two.missing.isNotEmpty()) Hint("לא נמכר באף אחד מהם: " + two.missing.joinToString(", "), P.warn)
+                    }
                 }
             }
             item {
@@ -343,6 +392,7 @@ fun CartScreen(nav: NavHostController) {
                     }
                     if (r.missing.isNotEmpty()) Hint("חסרים: " + r.missing.joinToString(", "), P.warn)
                     if (r.doubt.isNotEmpty()) Hint("אולי לא על המדף: " + r.doubt.joinToString(", "), P.ink2)
+                    if (r.old.isNotEmpty()) Badge(r.old, P.warn)
                     val ctx = androidx.compose.ui.platform.LocalContext.current
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick = { nav.navigate("shop?store=" + android.net.Uri.encode(r.storeId)) }) { Text("קונים כאן", color = P.brand) }

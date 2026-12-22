@@ -43,10 +43,11 @@ type State struct {
 	Usage   Usage              `json:"usage"`
 	Images  bool               `json:"images"` // show product photos
 	Lists   []List             `json:"lists"`
-	Checked map[string]bool    `json:"checked"` // in-store checklist ticks
-	Changes []Change           `json:"changes"` // price moves, last 30 days
-	Notices []Notice           `json:"notices"` // watched products that got cheaper
-	Cur     *shop.Curation     `json:"cur"`     // cleaned names and merged barcodes
+	Checked map[string]bool    `json:"checked"`           // in-store checklist ticks
+	Targets map[string]int     `json:"targets,omitempty"` // watched product -> the price (agorot) worth a notice
+	Notices []Notice           `json:"notices"`           // watched products that got cheaper
+	Changes []Change           `json:"-"`                 // price moves, last 30 days (changes.json)
+	Cur     *shop.Curation     `json:"-"`                 // cleaned names and merged barcodes (curation.json)
 }
 
 // Usage counts today's classification requests against the daily cap.
@@ -119,9 +120,7 @@ func Open(dir string) (*Engine, error) {
 	}
 	e := &Engine{dir: dir, cl: ai.DefaultClient, emit: func(Event) {}, loaded: make(chan struct{})}
 	e.st = State{Cart: map[string]float64{}, Club: shop.Club{}, Freq: map[string]int{}, AI: ai.DefaultConfig(), Images: true}
-	if b, err := os.ReadFile(filepath.Join(dir, "state.json")); err == nil {
-		json.Unmarshal(b, &e.st)
-	}
+	e.loadState()
 	if e.st.Cart == nil {
 		e.st.Cart = map[string]float64{}
 	}
@@ -163,14 +162,6 @@ func (e *Engine) send(ev Event) {
 	f(ev)
 }
 
-func (e *Engine) save() {
-	b, _ := json.Marshal(e.st)
-	tmp := filepath.Join(e.dir, "state.json.tmp")
-	if os.WriteFile(tmp, b, 0o644) == nil {
-		os.Rename(tmp, filepath.Join(e.dir, "state.json"))
-	}
-}
-
 // loadCatalog reads catalog.json and builds the index; afterSync starts the AI work.
 func (e *Engine) loadCatalog(afterSync bool) {
 	b, err := os.ReadFile(filepath.Join(e.dir, "catalog.json"))
@@ -190,6 +181,7 @@ func (e *Engine) loadCatalog(afterSync bool) {
 		e.remapAliases(ix.Alias)
 		if afterSync && old != nil && old.Cat.GeneratedAt != ix.Cat.GeneratedAt {
 			e.diff(old, ix) // which prices moved, and notices for watched products
+			e.saveChanges()
 			e.save()
 		}
 	} else {
@@ -447,6 +439,7 @@ func (e *Engine) ToggleWatch(code string) bool {
 	defer e.mu.Unlock()
 	if i := slices.Index(e.st.Watch, code); i >= 0 {
 		e.st.Watch = slices.Delete(e.st.Watch, i, i+1)
+		delete(e.st.Targets, code)
 		e.save()
 		return false
 	}

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press on the launcher icon. Each opens a screen by the same "tab" extra notifications use. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="shop" android:shortcutShortLabel="@string/shortcut_shop">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="il.salzol.go" android:targetClass="il.salzol.go.MainActivity">
+            <extra android:name="tab" android:value="shop" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="paste" android:shortcutShortLabel="@string/shortcut_paste">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="il.salzol.go" android:targetClass="il.salzol.go.MainActivity">
+            <extra android:name="tab" android:value="paste" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="deals" android:shortcutShortLabel="@string/shortcut_deals">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="il.salzol.go" android:targetClass="il.salzol.go.MainActivity">
+            <extra android:name="tab" android:value="deals" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="cart" android:shortcutShortLabel="@string/shortcut_cart">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="il.salzol.go" android:targetClass="il.salzol.go.MainActivity">
+            <extra android:name="tab" android:value="cart" />
+        </intent>
+    </shortcut>
+</shortcuts>

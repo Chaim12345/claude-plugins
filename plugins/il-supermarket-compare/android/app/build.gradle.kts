@@ -25,8 +25,8 @@ android {
         applicationId = "il.salzol.go" // next to the React Native app (il.salzol.app) while both exist
         minSdk = 26
         targetSdk = 36
-        versionCode = System.getenv("SALZOL_VERSION_CODE")?.toInt() ?: 2
-        versionName = "2.1"
+        versionCode = System.getenv("SALZOL_VERSION_CODE")?.toInt() ?: 3
+        versionName = "2.2"
         ndk { abiFilters += engineAbis }
     }
     signingConfigs {

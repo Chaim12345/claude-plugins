@@ -148,6 +148,69 @@ type Comparison struct {
 	Split       int // the cheapest store per item
 	SplitShelf  int
 	SplitStores int
+	Pair        *Pair // the best two branches to share the basket between; nil with fewer than two
+}
+
+// Pair is the basket bought at two branches, each product at the cheaper of them.
+type Pair struct {
+	A, B    int
+	Total   float64  // agorot
+	AtB     []string // names of the products to buy at B
+	Missing []string // sold at neither
+}
+
+// bestPair prefers fewer missing products, then the lower total. A is the branch with more of it.
+func (ix *Index) bestPair(cart map[string]float64, lines []Line, active []int, club Club, now time.Time) *Pair {
+	if len(active) < 2 || len(lines) < 2 {
+		return nil
+	}
+	cost := make([][]float64, len(active)) // cost[store][line]; -1 = not sold there
+	for s, i := range active {
+		cost[s] = make([]float64, len(lines))
+		for k, l := range lines {
+			cost[s][k] = -1
+			if pr, ok := ix.PriceAt(l.P, i, l.Q, club, now); ok {
+				cost[s][k] = pr.Cost
+			}
+		}
+	}
+	bestA, bestB, bestMissing, bestTotal := -1, -1, 0, 0.0
+	for a := range active {
+		for b := a + 1; b < len(active); b++ {
+			missing, total := 0, 0.0
+			for k := range lines {
+				x, y := cost[a][k], cost[b][k]
+				switch {
+				case x < 0 && y < 0:
+					missing++
+				case x < 0 || y >= 0 && y < x:
+					total += y
+				default:
+					total += x
+				}
+			}
+			if bestA < 0 || missing < bestMissing || missing == bestMissing && total < bestTotal {
+				bestA, bestB, bestMissing, bestTotal = a, b, missing, total
+			}
+		}
+	}
+	atA, atB, missing := []string{}, []string{}, []string{}
+	for k, l := range lines {
+		x, y := cost[bestA][k], cost[bestB][k]
+		switch {
+		case x < 0 && y < 0:
+			missing = append(missing, l.P.Name)
+		case x < 0 || y >= 0 && y < x:
+			atB = append(atB, l.P.Name)
+		default:
+			atA = append(atA, l.P.Name)
+		}
+	}
+	a, b := active[bestA], active[bestB]
+	if len(atB) > len(atA) {
+		a, b, atB = b, a, atA
+	}
+	return &Pair{A: a, B: b, Total: bestTotal, AtB: atB, Missing: missing}
 }
 
 // Compare prices a cart (code -> quantity) at every active store.
@@ -244,6 +307,7 @@ func (ix *Index) Compare(cart map[string]float64, active []int, club Club, now t
 		}
 	}
 	cmp.Split, cmp.SplitShelf, cmp.SplitStores = round(split), round(splitShelf), len(used)
+	cmp.Pair = ix.bestPair(cart, cmp.Lines, active, club, now)
 	return cmp
 }
 

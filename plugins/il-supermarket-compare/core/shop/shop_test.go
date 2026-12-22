@@ -117,3 +117,16 @@ func TestRealCatalog(t *testing.T) {
 	d := ix.BuildDeals(all, nil, time.Now())
 	t.Logf("deals: %d in %v", len(d), time.Since(t0))
 }
+
+// Two branches that each miss or overprice something: together they are cheapest.
+func TestBestPair(t *testing.T) {
+	p := func(name string, prices ...int32) *Product { return &Product{Code: name, Name: name, Prices: prices} }
+	a, b, c := p("a", 100, 900, 500), p("b", 900, 100, 500), p("c", -1, 300, 400)
+	ix := &Index{Stores: make([]core.Store, 3), ByCode: map[string]*Product{"a": a, "b": b, "c": c}, Chains: []string{"x", "y", "z"}}
+	ix.promos = make([]map[string][]core.Promo, 3)
+	cmp := ix.Compare(map[string]float64{"a": 1, "b": 1, "c": 1}, []int{0, 1, 2}, Club{}, time.Now())
+	got := cmp.Pair
+	if got == nil || got.Total != 500 || got.A != 1 || got.B != 0 || len(got.Missing) != 0 || len(got.AtB) != 1 || got.AtB[0] != "a" {
+		t.Fatalf("pair = %+v", got)
+	}
+}

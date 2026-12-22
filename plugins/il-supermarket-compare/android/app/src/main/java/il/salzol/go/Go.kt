@@ -16,10 +16,20 @@ object Go {
     /** A list from Go; when Go caught a panic it answers with an {"error":..} object instead: no rows. */
     private fun arr(s: String) = runCatching { JSONArray(s) }.getOrDefault(JSONArray())
 
-    suspend fun status() = io { StatusView(JSONObject(Droid.status())) }
-    suspend fun home() = io { HomeView(JSONObject(Droid.home())) }
-    suspend fun product(code: String) = io { ProductView(JSONObject(Droid.product(code))) }
-    suspend fun cart() = io { CartView(JSONObject(Droid.cart())) }
+    // The same answer as last time gives back the same object, so Compose has nothing to redraw when
+    // the engine reports something that did not change what is on the screen.
+    private val last = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Any>>()
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T : Any> view(kind: String, json: String, make: (JSONObject) -> T): T {
+        last[kind]?.let { if (it.first == json) return it.second as T }
+        return make(JSONObject(json)).also { last[kind] = json to it }
+    }
+
+    suspend fun status() = io { view("status", Droid.status(), ::StatusView) }
+    suspend fun home() = io { view("home", Droid.home(), ::HomeView) }
+    suspend fun product(code: String) = io { view("product", Droid.product(code), ::ProductView) }
+    suspend fun cart() = io { view("cart", Droid.cart(), ::CartView) }
     suspend fun ai() = io { AIView(JSONObject(Droid.ai())) }
     suspend fun aiConfig() = io { JSONObject(Droid.aiConfig()) }
 
@@ -30,7 +40,7 @@ object Go {
 
     suspend fun deals(cat: String, chain: String, onlyReal: Boolean, small: Boolean, sort: String, offset: Int, limit: Int) = io {
         val req = JSONObject().put("cat", cat).put("chain", chain).put("onlyReal", onlyReal).put("small", small).put("sort", sort).put("offset", offset).put("limit", limit)
-        DealsView(JSONObject(Droid.deals(req.toString())))
+        view(if (offset == 0) "deals" else "dealsPage", Droid.deals(req.toString()), ::DealsView)
     }
 
     suspend fun addQty(code: String, delta: Double) = io { Droid.addQty(code, delta).toInt() }
@@ -38,6 +48,7 @@ object Go {
     suspend fun toggleStore(id: String) = io { Droid.toggleStore(id) }
     suspend fun setClub(chain: String, on: Boolean) = io { Droid.setClub(chain, on) }
     suspend fun toggleWatch(code: String) = io { Droid.toggleWatch(code) }
+    suspend fun setTarget(code: String, agorot: Int) = io { Droid.setTarget(code, agorot.toLong()) }
     suspend fun setImages(on: Boolean) = io { Droid.setImages(on) }
     suspend fun setPlace(name: String, lat: Double, lon: Double, radius: Double) = io { Droid.setPlace(name, lat, lon, radius) }
     suspend fun sync() = io { Droid.sync() }
@@ -139,6 +150,7 @@ class ProductView(o: JSONObject) {
     val facts = o.strings("facts"); val lo = o.s("lo"); val hi = o.s("hi"); val loWhere = o.s("loWhere"); val gapPct = o.i("gapPct")
     val best = o.s("best"); val rows = o.list("rows") { PriceRow(it) }; val qty = o.d("qty"); val watched = o.b("watched")
     val listed = o.strings("listed"); val odd = o.strings("odd")
+    val history = o.strings("history"); val target = o.s("target")
 }
 
 class CartLine(o: JSONObject) {
@@ -149,12 +161,18 @@ class CartLine(o: JSONObject) {
 class CartRow(o: JSONObject) {
     val storeId = o.s("storeId"); val lat = o.d("lat"); val lon = o.d("lon")
     val store = o.s("store"); val km = o.d("km"); val total = o.s("total"); val shelf = o.s("shelf"); val deals = o.i("deals")
-    val missing = o.strings("missing"); val doubt = o.strings("doubt"); val best = o.b("best")
+    val missing = o.strings("missing"); val doubt = o.strings("doubt"); val best = o.b("best"); val old = o.s("old")
+}
+
+class PairView(o: JSONObject) {
+    val a = o.s("a"); val b = o.s("b"); val total = o.s("total"); val saving = o.s("saving")
+    val atB = o.strings("atB"); val missing = o.strings("missing"); val more = o.i("more")
 }
 
 class CartView(o: JSONObject) {
     val count = o.i("count"); val lines = o.list("lines") { CartLine(it) }; val rows = o.list("rows") { CartRow(it) }
     val split = o.s("split"); val splitStores = o.i("splitStores"); val saving = o.s("saving"); val common = o.i("common")
+    val pair = o.optJSONObject("pair")?.let { PairView(it) }
 }
 
 class DealView(o: JSONObject) {

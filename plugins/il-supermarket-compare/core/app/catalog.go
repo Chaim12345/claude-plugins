@@ -28,6 +28,11 @@ func (e *Engine) remapAliases(alias map[string]string) {
 			delete(e.st.Freq, s)
 			changed = true
 		}
+		if t, ok := e.st.Targets[s]; ok {
+			e.st.Targets[p] = t
+			delete(e.st.Targets, s)
+			changed = true
+		}
 		for i, w := range e.st.Watch {
 			if w == s {
 				e.st.Watch[i] = p
@@ -168,7 +173,7 @@ func (e *Engine) todoCounts() (names, links int) {
 func (e *Engine) curApply(f func(c *shop.Curation)) {
 	e.mu.Lock()
 	f(e.st.Cur)
-	e.save()
+	e.saveCur()
 	e.mu.Unlock()
 	e.loadCatalog(false)
 }
@@ -215,7 +220,7 @@ func (e *Engine) runCurate(kind string) {
 	wrap := func(g func()) {
 		e.mu.Lock()
 		g()
-		e.save()
+		e.saveCur()
 		e.mu.Unlock()
 	}
 	prog := func(done, of, added int) {

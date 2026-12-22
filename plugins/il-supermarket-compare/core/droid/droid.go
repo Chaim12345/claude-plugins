@@ -147,6 +147,7 @@ func Sync()                                 { defer guard(nil); eng().Sync() }
 func CancelSync()                           { defer guard(nil); eng().CancelSync() }
 func SetQty(code string, q float64) (n int) { defer guard(nil); return eng().SetQty(code, q) }
 func AddQty(code string, d float64) (n int) { defer guard(nil); return eng().AddQty(code, d) }
+func SetTarget(code string, agorot int)     { defer guard(nil); eng().SetTarget(code, agorot) }
 func ClearCart()                            { defer guard(nil); eng().ClearCart() }
 func ToggleStore(id string)                 { defer guard(nil); eng().ToggleStore(id) }
 func SetClub(chain string, on bool)         { defer guard(nil); eng().SetClub(chain, on) }
