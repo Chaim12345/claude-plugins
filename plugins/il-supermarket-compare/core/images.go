@@ -33,32 +33,77 @@ const ramiLevyImage = "https://img.rami-levy.co.il/product/{code}/small.jpg"
 // ImageSources are the direct URL templates clients may try in order before calling ResolveImage.
 var ImageSources = []string{ramiLevyImage}
 
+// where ResolveImage looks; variables so that tests can point them at a local server
+var (
+	chainPhoto = ramiLevyImage
+	offProduct = "https://world.openfoodfacts.org/api/v2/product/%s.json?fields=image_front_small_url,image_small_url"
+)
+
+// Open Food Facts allows 100 product reads a minute; a fast scroll through items without photos must
+// not go past that.
+const offPerMinute = 60
+
+var offCalls []time.Time // guarded by imgMu
+
+func offAllowed() bool {
+	imgMu.Lock()
+	defer imgMu.Unlock()
+	for len(offCalls) > 0 && time.Since(offCalls[0]) > time.Minute {
+		offCalls = offCalls[1:]
+	}
+	if len(offCalls) >= offPerMinute {
+		return false
+	}
+	offCalls = append(offCalls, time.Now())
+	return true
+}
+
+// CachedImage is what an earlier lookup found: the URL ("" = no source has one) and whether there was
+// a lookup recent enough to trust.
+func CachedImage(dataDir, code string) (string, bool) {
+	imgMu.Lock()
+	defer imgMu.Unlock()
+	e, ok := cacheFor(dataDir)[code]
+	if !ok || time.Since(time.Unix(e.At, 0)) >= 30*24*time.Hour {
+		return "", false
+	}
+	return e.URL, true
+}
+
 var barcodeRx = regexp.MustCompile(`^\d{7,14}$`)
 
 // ResolveImage returns a photo URL for a barcode, or "" if none is known. Results, including misses,
-// are cached under dataDir/images.json, so each barcode is looked up at most once a month.
+// are cached under dataDir/images.json, so each barcode is looked up at most once a month. A lookup
+// that failed (no network, a busy server) is not an answer and is not cached.
 func ResolveImage(ctx context.Context, client *http.Client, dataDir, code string) (string, error) {
 	if !barcodeRx.MatchString(code) {
 		return "", nil
 	}
-	imgMu.Lock()
-	e, ok := cacheFor(dataDir)[code]
-	imgMu.Unlock()
-	if ok && time.Since(time.Unix(e.At, 0)) < 30*24*time.Hour {
-		return e.URL, nil
+	if u, ok := CachedImage(dataDir, code); ok {
+		return u, nil
 	}
 	if client == nil {
 		client = &http.Client{Timeout: 20 * time.Second}
 	}
 	url := ""
 	if UseChainImages {
-		u := strings.ReplaceAll(ramiLevyImage, "{code}", code)
-		if ok, _ := isImage(ctx, client, u); ok {
+		u := strings.ReplaceAll(chainPhoto, "{code}", code)
+		ok, err := isImage(ctx, client, u)
+		if err != nil {
+			return "", err
+		}
+		if ok {
 			url = u
 		}
 	}
 	if url == "" {
-		url, _ = openFoodFacts(ctx, client, code)
+		if !offAllowed() {
+			return "", nil
+		}
+		var err error
+		if url, err = openFoodFacts(ctx, client, code); err != nil {
+			return "", err
+		}
 	}
 	imgMu.Lock()
 	cache := cacheFor(dataDir)
@@ -76,16 +121,29 @@ func isImage(ctx context.Context, c *http.Client, u string) (bool, error) {
 		return false, err
 	}
 	resp.Body.Close()
+	if resp.StatusCode == 429 || resp.StatusCode >= 500 {
+		return false, fmt.Errorf("image server: HTTP %d", resp.StatusCode)
+	}
 	return resp.StatusCode == 200 && strings.HasPrefix(resp.Header.Get("Content-Type"), "image/"), nil
 }
 
 func openFoodFacts(ctx context.Context, c *http.Client, code string) (string, error) {
-	u := fmt.Sprintf("https://world.openfoodfacts.org/api/v2/product/%s.json?fields=image_front_small_url,image_small_url", code)
-	resp, err := get(ctx, c, u)
+	req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf(offProduct, code), nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", userAgent)
+	resp, err := c.Do(req)
 	if err != nil {
 		return "", err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == 404 {
+		return "", nil // they do not have the product: an answer
+	}
+	if resp.StatusCode != 200 {
+		return "", fmt.Errorf("Open Food Facts: HTTP %d", resp.StatusCode)
+	}
 	var r struct {
 		Product struct {
 			Front string `json:"image_front_small_url"`

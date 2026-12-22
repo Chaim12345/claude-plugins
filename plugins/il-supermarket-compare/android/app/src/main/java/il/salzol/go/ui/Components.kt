@@ -10,9 +10,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material.icons.outlined.ShoppingBasket
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,19 +58,37 @@ fun SectionHead(title: String, sub: String = "", action: String? = null, onActio
 @Composable
 fun Hint(text: String, color: Color = P.ink2) = Text(text, fontSize = 12.5.sp, color = color, lineHeight = 18.sp)
 
-/** The product photo, or a basket on the category colour while it loads or when there is none. */
+/**
+ * The picture of a product; there is always one. [img] is "icon|code|url" from the engine: the icon
+ * shows while the photo loads and when there is none. When the url turns out to have no photo and a
+ * code is given, the engine looks further (once) and the answer is shown.
+ */
 @Composable
-fun ProductImage(url: String, size: Dp, modifier: Modifier = Modifier) {
+fun ProductImage(img: String, size: Dp, modifier: Modifier = Modifier) {
+    val parts = img.split('|', limit = 3)
+    val icon = parts[0].ifEmpty { "🛒" }
+    val code = parts.getOrElse(1) { "" }
+    val first = parts.getOrElse(2) { "" }
+    var url by remember(img) { mutableStateOf(first) }
     val box = modifier.size(size).clip(RoundedCornerShape(10.dp)).background(P.surface2)
+    val tile: @Composable () -> Unit = {
+        Box(Modifier.fillMaxSize().background(P.surface2), contentAlignment = Alignment.Center) {
+            Text(icon, fontSize = with(LocalDensity.current) { (size * 0.5f).toSp() })
+        }
+    }
     if (url.isEmpty()) {
-        Box(box, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ShoppingBasket, null, tint = P.ink2, modifier = Modifier.size(size / 2.4f)) }
+        Box(box) { tile() }
         return
     }
-    SubcomposeAsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Fit, modifier = box.background(Color.White), loading = {
-        Box(Modifier.fillMaxSize().background(P.surface2))
-    }, error = {
-        Box(Modifier.fillMaxSize().background(P.surface2), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ShoppingBasket, null, tint = P.ink2, modifier = Modifier.size(size / 2.4f)) }
-    })
+    SubcomposeAsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Fit, modifier = box.background(Color.White),
+        loading = { tile() },
+        error = {
+            tile()
+            if (code.isNotEmpty() && url == first) LaunchedEffect(img) {
+                val found = il.salzol.go.Go.findPhoto(code)
+                if (found != first) url = found
+            }
+        })
 }
 
 /** The yellow price tag: "12.90 ₪". */

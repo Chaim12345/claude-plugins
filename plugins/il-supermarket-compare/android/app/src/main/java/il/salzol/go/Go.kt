@@ -49,6 +49,8 @@ object Go {
     suspend fun setClub(chain: String, on: Boolean) = io { Droid.setClub(chain, on) }
     suspend fun toggleWatch(code: String) = io { Droid.toggleWatch(code) }
     suspend fun setTarget(code: String, agorot: Int) = io { Droid.setTarget(code, agorot.toLong()) }
+    suspend fun setPhoto(code: String, name: String) = io { Droid.setPhoto(code, name) }
+    suspend fun findPhoto(code: String): String = io { Droid.findPhoto(code) }
     suspend fun setImages(on: Boolean) = io { Droid.setImages(on) }
     suspend fun setPlace(name: String, lat: Double, lon: Double, radius: Double) = io { Droid.setPlace(name, lat, lon, radius) }
     suspend fun sync() = io { Droid.sync() }
@@ -134,7 +136,7 @@ class ItemView(o: JSONObject) {
     val qty = o.d("qty"); val weighted = o.b("weighted"); val img = o.s("img"); val stale = o.b("stale"); val gap = o.i("gap"); val tags = o.s("tags")
 }
 
-class LabelN(o: JSONObject) { val id = o.s("id"); val label = o.s("label"); val n = o.i("n") }
+class LabelN(o: JSONObject) { val id = o.s("id"); val label = o.s("label"); val n = o.i("n"); val img = o.s("img") }
 
 class SearchView(o: JSONObject) {
     val total = o.i("total"); val items = o.list("items") { ItemView(it) }; val diets = o.list("diets") { LabelN(it) }
@@ -150,7 +152,7 @@ class ProductView(o: JSONObject) {
     val facts = o.strings("facts"); val lo = o.s("lo"); val hi = o.s("hi"); val loWhere = o.s("loWhere"); val gapPct = o.i("gapPct")
     val best = o.s("best"); val rows = o.list("rows") { PriceRow(it) }; val qty = o.d("qty"); val watched = o.b("watched")
     val listed = o.strings("listed"); val odd = o.strings("odd")
-    val history = o.strings("history"); val target = o.s("target")
+    val history = o.strings("history"); val target = o.s("target"); val own = o.b("own")
 }
 
 class CartLine(o: JSONObject) {
@@ -246,7 +248,7 @@ class ShopView(o: JSONObject) {
 }
 
 class ListMatch(o: JSONObject) {
-    val line = o.s("line"); val qty = o.d("qty"); val code = o.s("code"); val name = o.s("name"); val price = o.s("price")
+    val line = o.s("line"); val qty = o.d("qty"); val code = o.s("code"); val name = o.s("name"); val price = o.s("price"); val img = o.s("img")
     val alts = o.list("alts") { LabelN(it) }
 }
 

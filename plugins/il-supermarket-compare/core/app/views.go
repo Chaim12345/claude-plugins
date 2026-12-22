@@ -129,9 +129,7 @@ func (e *Engine) itemView(h shop.Hit, act []int, now time.Time) ItemView {
 	if d, ok := e.ix.BestDeal(p, act, e.st.Club, now); ok {
 		v.Deal, v.DealClub = shop.DealText(d.Promo)+" · "+e.ix.Stores[d.Store].Chain, d.Promo.Club
 	}
-	if e.st.Images {
-		v.Img = e.imgURL(p)
-	}
+	v.Img = e.imgURL(p)
 	if r := p.AI; r != nil {
 		var t []string
 		for _, d := range r.D {
@@ -142,13 +140,6 @@ func (e *Engine) itemView(h shop.Hit, act []int, now time.Time) ItemView {
 		v.Tags = strings.Join(t, " · ")
 	}
 	return v
-}
-
-func (e *Engine) imgURL(p *shop.Product) string {
-	if p.Img == "" || len(e.ix.Cat.Images) == 0 {
-		return ""
-	}
-	return strings.ReplaceAll(e.ix.Cat.Images[0], "{code}", p.Img)
 }
 
 // SearchOpts from the products screen.
@@ -173,6 +164,7 @@ type LabelN struct {
 	ID    string `json:"id"`
 	Label string `json:"label"`
 	N     int    `json:"n"`
+	Img   string `json:"img,omitempty"` // when the label is a product
 }
 
 func (e *Engine) Search(r SearchReq) SearchView {
@@ -227,7 +219,7 @@ func (e *Engine) dietCounts() []LabelN {
 	var out []LabelN
 	for _, d := range shop.Diets {
 		if n[d] >= 5 && d != "kosher" && d != "dairy" && d != "meat" && d != "parve" {
-			out = append(out, LabelN{d, shop.DietLabel[d], n[d]})
+			out = append(out, LabelN{ID: d, Label: shop.DietLabel[d], N: n[d]})
 		}
 	}
 	sort.SliceStable(out, func(a, b int) bool { return out[a].N > out[b].N })
@@ -252,6 +244,7 @@ type ProductView struct {
 	Watched  bool       `json:"watched"`
 	Listed   []string   `json:"listed"` // branches listing it without a price
 	Odd      []string   `json:"odd"`    // prices set aside as errors
+	Own      bool       `json:"own"`    // the picture is the user's photo
 	History  []string   `json:"history"`
 	Target   string     `json:"target"` // notify only at or under this price; "" = on any drop
 }
@@ -289,9 +282,7 @@ func (e *Engine) Product(code string) ProductView {
 		all[i] = i
 	}
 	v.Found, v.Name, v.Weighted, v.Qty, v.Watched = true, p.Name, p.Weighted, e.st.Cart[code], slices.Contains(e.st.Watch, code)
-	if e.st.Images {
-		v.Img = e.imgURL(p)
-	}
+	v.Img, v.Own = e.imgURL(p), e.st.Photos[code] != ""
 	v.History = e.history(code, 8)
 	if t := e.st.Targets[code]; t > 0 && v.Watched {
 		v.Target = shop.Money(float64(t))
@@ -478,9 +469,7 @@ func (e *Engine) Cart() CartView {
 				cl.Deal = shop.DealText(*l.Promo)
 			}
 		}
-		if e.st.Images {
-			cl.Img = e.imgURL(l.P)
-		}
+		cl.Img = e.imgURL(l.P)
 		v.Lines = append(v.Lines, cl)
 	}
 	complete := []int{}
@@ -531,9 +520,7 @@ type DealView struct {
 func (e *Engine) dealView(d *shop.Deal, now time.Time) DealView {
 	v := DealView{Code: d.P.Code, Name: d.P.Name, Pct: int(math.Round(d.RealPct)), Price: shop.Money(d.Unit), Qty: d.Qty, Real: d.Verdict == "real",
 		End: d.EndLabel(now), Soon: d.EndingSoon(now), AIYes: d.AI == "yes", InCart: e.st.Cart[d.P.Code], Mine: e.st.Freq[d.P.Code] > 0 || slices.Contains(e.st.Watch, d.P.Code)}
-	if e.st.Images {
-		v.Img = e.imgURL(d.P)
-	}
+	v.Img = e.imgURL(d.P)
 	switch d.Verdict {
 	case "real":
 		v.Headline = "חוסכים " + shop.Money(float64(d.RealAgorot)) + " ₪"

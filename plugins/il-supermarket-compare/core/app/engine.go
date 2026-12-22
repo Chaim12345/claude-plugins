@@ -44,6 +44,7 @@ type State struct {
 	Images  bool               `json:"images"` // show product photos
 	Lists   []List             `json:"lists"`
 	Checked map[string]bool    `json:"checked"`           // in-store checklist ticks
+	Photos  map[string]string  `json:"photos,omitempty"`  // product -> the user's own photo (a file in <dir>/photos)
 	Targets map[string]int     `json:"targets,omitempty"` // watched product -> the price (agorot) worth a notice
 	Notices []Notice           `json:"notices"`           // watched products that got cheaper
 	Changes []Change           `json:"-"`                 // price moves, last 30 days (changes.json)

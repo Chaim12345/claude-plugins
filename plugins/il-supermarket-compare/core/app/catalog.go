@@ -28,6 +28,11 @@ func (e *Engine) remapAliases(alias map[string]string) {
 			delete(e.st.Freq, s)
 			changed = true
 		}
+		if name, ok := e.st.Photos[s]; ok && e.st.Photos[p] == "" {
+			e.st.Photos[p] = name
+			delete(e.st.Photos, s)
+			changed = true
+		}
 		if t, ok := e.st.Targets[s]; ok {
 			e.st.Targets[p] = t
 			delete(e.st.Targets, s)

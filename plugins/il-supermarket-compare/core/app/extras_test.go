@@ -59,6 +59,55 @@ func TestOldFile(t *testing.T) {
 	}
 }
 
+func TestIcons(t *testing.T) {
+	for name, want := range map[string]string{
+		"חלב 3% 1 ליטר":          "🥛",
+		"שוקולד חלב 100 גרם":     "🍫",
+		"תנובה חלב טרי":          "🥛", // a brand first
+		"תפוחי אדמה לבנים":       "🥔",
+		"תפוח עץ":                "🍎",
+		"נייר טואלט 32 גלילים":   "🧻",
+		"עלית100גרם שוקולד מריר": "🍫",
+		"xyz 12": "🛒",
+	} {
+		if got := iconOf(&shop.Product{Name: name}); got != want {
+			t.Errorf("%s: %s, want %s", name, got, want)
+		}
+	}
+	if got := iconOf(&shop.Product{Name: "מוצר לא ידוע", Cat: "frozen"}); got != "🧊" {
+		t.Errorf("by category: %s", got)
+	}
+}
+
+func TestOwnPhoto(t *testing.T) {
+	dir := t.TempDir()
+	e, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-e.loaded
+	os.MkdirAll(filepath.Join(dir, "photos"), 0o755)
+	os.WriteFile(filepath.Join(dir, "photos", "a.jpg"), []byte("x"), 0o644)
+	e.SetPhoto("111", "../state.json") // only files inside photos
+	if len(e.st.Photos) != 0 {
+		t.Fatalf("path accepted: %v", e.st.Photos)
+	}
+	e.SetPhoto("111", "a.jpg")
+	p := &shop.Product{Code: "111", Name: "חלב", Img: "111"}
+	e.ix = &shop.Index{Cat: &core.Catalog{Images: []string{"https://x/{code}"}}}
+	if got := e.imgURL(p); got != "🥛||file://"+filepath.Join(dir, "photos", "a.jpg") {
+		t.Fatalf("own photo: %s", got)
+	}
+	e.SetImages(false)
+	e.SetPhoto("111", "")
+	if _, err := os.Stat(filepath.Join(dir, "photos", "a.jpg")); !os.IsNotExist(err) {
+		t.Fatal("removed photo is still on disk")
+	}
+	if got := e.imgURL(p); got != "🥛||" {
+		t.Fatalf("photos off: %s", got)
+	}
+}
+
 func TestPairNeedsAReason(t *testing.T) {
 	e := &Engine{ix: &shop.Index{}}
 	if e.pair(shop.Comparison{}) != nil {

@@ -193,9 +193,7 @@ func (e *Engine) Changes() ChangesView {
 		}
 		m := MoveView{Code: c.Code, Name: p.Name, Store: e.ix.StoreName(on[c.Store]), From: shop.Money(float64(c.From)), To: shop.Money(float64(c.To)), Pct: pct, Day: c.Day,
 			Mine: e.st.Freq[c.Code] > 0 || slices.Contains(e.st.Watch, c.Code) || e.st.Cart[c.Code] > 0}
-		if e.st.Images {
-			m.Img = e.imgURL(p)
-		}
+		m.Img = e.imgURL(p)
 		v.Total++
 		if pct < 0 {
 			v.Down = append(v.Down, m)
@@ -408,9 +406,7 @@ func (e *Engine) Shop(storeID string) ShopView {
 		if pr.Promo != nil {
 			it.Deal = shop.DealText(*pr.Promo)
 		}
-		if e.st.Images {
-			it.Img = e.imgURL(p)
-		}
+		it.Img = e.imgURL(p)
 		byCat[p.Cat] = append(byCat[p.Cat], it)
 		v.Of++
 		if it.Checked {
@@ -467,6 +463,7 @@ type ListMatch struct {
 	Code  string   `json:"code"`
 	Name  string   `json:"name"`
 	Price string   `json:"price"`
+	Img   string   `json:"img"`
 	Alts  []LabelN `json:"alts"` // other candidates (code, name)
 }
 
@@ -510,10 +507,10 @@ func (e *Engine) ParseList(text string) []ListMatch {
 				continue
 			}
 			if lm.Code == "" {
-				lm.Code, lm.Name, lm.Price = h.P.Code, h.P.Name, shop.Money(float64(h.PI.Lo))
+				lm.Code, lm.Name, lm.Price, lm.Img = h.P.Code, h.P.Name, shop.Money(float64(h.PI.Lo)), e.imgURL(h.P)
 				_ = now
 			} else if len(lm.Alts) < 3 {
-				lm.Alts = append(lm.Alts, LabelN{ID: h.P.Code, Label: h.P.Name + " · " + shop.Money(float64(h.PI.Lo)) + " ₪"})
+				lm.Alts = append(lm.Alts, LabelN{ID: h.P.Code, Label: h.P.Name + " · " + shop.Money(float64(h.PI.Lo)) + " ₪", Img: e.imgURL(h.P)})
 			}
 			if k > 20 {
 				break

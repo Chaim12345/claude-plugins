@@ -236,7 +236,7 @@ fun ProductScreen(nav: NavHostController, code: String) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ProductImage(p.img, 96.dp)
+                    OwnPhoto(p)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(p.name, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = P.ink)
                         p.facts.forEach { Text(it, fontSize = 12.5.sp, color = P.ink2) }

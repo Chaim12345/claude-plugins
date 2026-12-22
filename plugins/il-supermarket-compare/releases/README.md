@@ -1,6 +1,8 @@
 # סל זול – Android builds
 
-## `salzol-native.apk` — the current app (Go engine, native screens), version 2.2
+## `salzol-native.apk` — the current app (Go engine, native screens), version 2.3
+
+- New in 2.3: every item has a picture. Chain photos by barcode, then Open Food Facts, otherwise an icon for the kind of product; on the product page you can take your own photo.
 
 - New in 2.2: price history on the product page, a notice at a target price, a two-branch split of the basket, a warning on branches with older price files, launcher shortcuts, and less writing and redrawing on each tap. Installs over 2.1.
 

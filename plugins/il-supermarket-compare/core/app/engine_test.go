@@ -49,7 +49,7 @@ func TestEngineScreens(t *testing.T) {
 		t.Errorf("status %+v", st)
 	}
 	s := e.Search(SearchReq{Q: "חלב"})
-	if s.Total != 1 || s.Items[0].Price != "6.50" || s.Items[0].Where != "רשת ב · צפון" || s.Items[0].Img != "https://img.example/111.jpg" || s.Items[0].Deal == "" {
+	if s.Total != 1 || s.Items[0].Price != "6.50" || s.Items[0].Where != "רשת ב · צפון" || s.Items[0].Img != "🥛|111|https://img.example/111.jpg" || s.Items[0].Deal == "" {
 		t.Errorf("search %+v", s.Items)
 	}
 	if n := e.SetQty("111", 2); n != 1 {

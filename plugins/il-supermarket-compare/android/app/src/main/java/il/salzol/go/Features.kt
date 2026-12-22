@@ -214,6 +214,7 @@ fun ShopScreen(nav: NavHostController, startStore: String) {
                     Row(Modifier.fillMaxWidth().background(P.surface, Round).clickable { scope.launch { Go.setChecked(it2.code, !it2.checked); Bus.poke() } }.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Checkbox(it2.checked, { on -> scope.launch { Go.setChecked(it2.code, on); Bus.poke() } })
+                        ProductImage(it2.img, 44.dp)
                         Column(Modifier.weight(1f)) {
                             Text(it2.name, fontWeight = FontWeight.SemiBold, color = if (it2.checked) P.ink2 else P.ink, textDecoration = if (it2.checked) TextDecoration.LineThrough else null, maxLines = 2)
                             Text("× ${fmtQty(it2.qty)}" + (if (it2.deal.isNotEmpty()) " · מבצע ${it2.deal}" else "") + (if (it2.stale) " · אולי לא על המדף" else ""), fontSize = 12.sp, color = P.ink2)
@@ -253,6 +254,7 @@ fun PasteScreen(nav: NavHostController) {
                 Panel {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(on[i] == true, { on[i] = it }, enabled = m.code.isNotEmpty())
+                        if (m.code.isNotEmpty()) ProductImage(m.alts.firstOrNull { it.id == chosen[i] }?.img ?: m.img, 44.dp)
                         Column(Modifier.weight(1f)) {
                             Text("״${m.line}″ × ${fmtQty(m.qty)}", fontSize = 12.5.sp, color = P.ink2)
                             if (m.code.isEmpty()) Text("לא נמצא", color = P.warn, fontWeight = FontWeight.Bold)
