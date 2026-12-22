@@ -50,7 +50,7 @@ type Store struct {
 
 // CatalogVersion is written to Catalog.Version. A stored catalog with an older version is rebuilt
 // from the files already downloaded, instead of being served as "unchanged".
-const CatalogVersion = 5
+const CatalogVersion = 6
 
 type Area struct {
 	Name string  `json:"name"`
@@ -127,7 +127,9 @@ var CategoryNames = []Category{
 // categoryRules: ordered, first match wins. A key can repeat: an early narrow rule claims items
 // that a later broad rule would grab ("שוקולד חלב" is a snack, not dairy).
 var categoryRules = []rule{
-	{"produce", rx(`^(עגבני|מלפפון|פלפל |חסה|כרוב|גזר|בצל|שום |תפוח עץ|בננ|אבוקדו|לימון|תפוז|קלמנטינ|ענב|אגס|פטריות|נבטים|עשבי|פטרוזיליה|כוסברה|שמיר|נענע|סלק|קישוא|חציל|בטטה|תות|אוכמניות|מארז אוכמניות|מלון|אבטיח|עגבניות שרי)`), nil},
+	{"produce", rx(`^(עגבני|מלפפו(ן|נים)|פלפל |חסה|כרוב|גזר|בצל|שום |תפוח עץ|בננ|אבוקדו|לימו(ן|נים)|תפוז|קלמנטינ|ענב|אגס|פטריות|נבטים|עשבי|פטרוזיליה|כוסברה|שמיר|נענע|סלק|קישוא|חציל|בטטה|תות|אוכמניות|מארז אוכמניות|מלו(ן|נים)|אבטיח|עגבניות שרי)`),
+		// processed forms of the same words belong elsewhere
+		rx(`קפוא|מוקפא|מטוגן|מרוסק|שימור|משומר|רסק|שחור|טחון|גרוס|מיובש|כבוש|חמוצ|במלח|בחומץ|מסטיק|סוכרי|גומי|טעם|ממרח|ריבת|ריבה|מיץ|משקה|סירופ|רוטב|אבקת|תבלין|קלוי|שוקולד|יוגורט|מעדן|גלידה|ארטיק`)},
 	{"pets", rx(`כלב|חתול|גורים|דוגלי|ויסקס|פריסקיז|פדיגרי|בונזו|חול ל`), nil},
 	{"frozen", rx(`קפוא|מוקפא|גלידה|ארטיק|שלגון|בצק עלים|קרפלך|רביולי|כיסונ`), nil},
 	{"pantry", rx(`^מרק|אבקת מרק|ציר |^רוטב|^תערובת|^סירופ|תמצית|אצות|קוקטייל פירות|אננס|אפרס`), nil},
@@ -141,7 +143,7 @@ var categoryRules = []rule{
 	{"bakery", rx(`לחם|לחמני|פיתה|פיתות|בגט|חלה|חלות|טורטיה|מאפה|עוגה|עוגת|עוגיות|רוגלך|קרואסון|בורקס|מצה|קרקר|פריכיות|לחמית|בייגל|כעכים|ביסקוויט|וופל|טוסט`), nil},
 	{"drinks", rx(`מים |^מים|סודה|קולה|ספרייט|פאנטה|סבן אפ|מיץ|נקטר|משקה|^תה |חליטת|ליפטון|ויסוצקי|קפה|נס קפה|נספרסו|יין|בירה|וודקה|וויסקי|ליקר|ערק|פריגת|ספרינג|שוופס|אנרגיה|רד בול|נביעות|עין גדי|קפסול|שרדונה|קברנה|מרלו|סוביניון|רוזה|מוסקטו|למברוסקו|גולדסטאר|קרלסברג|הייניקן|סמוזי|פיוז טי|נסטי`), nil},
 	{"snacks", rx(`במבה|ביסלי|תפוצ|דוריטוס|ציפס|צ'יפס|חטיף|שוקולד|ש\.מריר|ש\.חלב|סוכרי|מסטיק|קליק|פסק זמן|מקופלת|קינדר|בונבונ|קרמבו|ממתק|גומי|לוטוס|אגוזי|פיצוח|גרעינ|שקדים|בוטנים|פופקורן|דגני|קורנפלקס|גרנולה|פיטנס|כריות|חלבה|ממרח|מנטוס|טוסו|מרציפן|בייגלה|גמייקה|סלים|ליציס|קינוח|מקדמיה|קשיו|פיסטוק|צימוק|פירות יבשים|תמרים|אגוז|טופי|מרשמלו|סוכריות|ריבת חלב|נוטלה|אפרופו|תפוציפס|צ'יטוס|פרינגלס`), nil},
-	{"pantry", rx(`אורז|פסטה|ספגטי|פנה|פתיתים|קמח|סוכר|מלח|שמן|חומץ|קטשופ|מיונז|חרדל|טחינה|חומוס|שעועית|עדשים|תירס|זיתים|מלפפונים|רסק|שימורי|תבלין|פפריקה|כמון|פלפל שחור|אבקת|שמרים|דבש|ריבה|קוסקוס|בורגול|קינואה|פירורי|אטריות|נודלס|רכז|קוקוס|וניל|סילאן|קנולה|גלטין|אפונ|שקשוקה|לקט|סלט|מטבל|אנשובי|קפרי|רוטב|פסטו|ג'לי|קורנפלור|סודה לשתיה|אבקת אפיה|לימון כבוש`), nil},
+	{"pantry", rx(`אורז|פסטה|ספגטי|פנה|פתיתים|קמח|סוכר|מלח|שמן|חומץ|קטשופ|מיונז|חרדל|טחינה|חומוס|שעועית|עדשים|תירס|זיתים|מלפפונים|רסק|שימורי|תבלין|פפריקה|כמון|פלפל שחור|אבקת|שמרים|דבש|ריבה|קוסקוס|בורגול|קינואה|פירורי|אטריות|נודלס|רכז|קוקוס|וניל|סילאן|קנולה|גלטין|אפונ|שקשוקה|לקט|סלט|מטבל|אנשובי|קפרי|רוטב|פסטו|ג'לי|קורנפלור|סודה לשתיה|אבקת אפיה|לימון כבוש|מרוסק|מטוגן|טחון|כבוש|חמוצ|במלח`), nil},
 }
 
 func Categorize(name string) string {
@@ -158,6 +160,45 @@ type StoreData struct {
 	Store  Store
 	Items  []Item
 	Promos *PromoFile // nil = no promotions file for this store
+}
+
+// outliers marks the prices more than 4x off what the others say, which are almost always unit or
+// typing errors. It takes three witnesses to overrule one: first a chain's own branches, then the
+// chains, one vote each. Two prices that disagree are both kept, since either could be the wrong one.
+func outliers(prices []float64, chainOf []string) map[int]bool {
+	bad := map[int]bool{}
+	off := func(p, med float64) bool { return p < med/4 || p > med*4 }
+	byChain := map[string][]int{}
+	for i, p := range prices {
+		if !math.IsNaN(p) {
+			byChain[chainOf[i]] = append(byChain[chainOf[i]], i)
+		}
+	}
+	var votes []float64
+	for _, idx := range byChain {
+		own := make([]float64, len(idx))
+		for k, i := range idx {
+			own[k] = prices[i]
+		}
+		med := median(own)
+		if len(idx) >= 3 {
+			for _, i := range idx {
+				if off(prices[i], med) {
+					bad[i] = true
+				}
+			}
+		}
+		votes = append(votes, med)
+	}
+	if len(votes) >= 3 {
+		med := median(votes)
+		for i, p := range prices {
+			if !math.IsNaN(p) && off(p, med) {
+				bad[i] = true
+			}
+		}
+	}
+	return bad
 }
 
 // RamiLevyChain is the chain key whose CDN serves product photos by item code.
@@ -251,15 +292,14 @@ func BuildCatalog(stores []StoreData, minStores int, chainKeys []string) [][]any
 		prices := make([]any, n)
 		var odd [][2]int
 		if len(have) > 0 {
-			med := median(have)
+			bad := outliers(e.prices, chainOf)
 			for i, p := range e.prices {
-				if math.IsNaN(p) {
-					continue
-				}
-				if p >= med/4 && p <= med*4 {
-					prices[i] = int(math.Round(p * 100))
-				} else {
+				switch {
+				case math.IsNaN(p):
+				case bad[i]:
 					odd = append(odd, [2]int{i, int(math.Round(p * 100))})
+				default:
+					prices[i] = int(math.Round(p * 100))
 				}
 			}
 		}

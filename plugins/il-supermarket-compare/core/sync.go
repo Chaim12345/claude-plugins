@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -132,6 +133,29 @@ func (s *Syncer) Sync(ctx context.Context, cfg Config) (*Catalog, error) {
 			break
 		}
 	}
+	// A cancelled or timed-out sync must not replace a whole catalog with the part it got to.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	// Still nothing: a branch keeps its last downloaded file for a few days rather than vanishing.
+	for i := range cfg.Stores {
+		if results[i].err == nil {
+			continue
+		}
+		st := cfg.Stores[i]
+		for _, ref := range append([]StoreRef{st}, st.Alt...) {
+			path, file := cached(raw, ref, "PriceFull")
+			if path == "" {
+				continue
+			}
+			r := result{path: path, file: file}
+			r.promoPath, r.promoFile = cached(raw, ref, "PromoFull")
+			s.emit(Event{Phase: "stale", Store: st.key(), File: file, Message: results[i].err.Error()})
+			results[i], cfg.Stores[i] = r, ref
+			break
+		}
+	}
 
 	// Nothing new since the last catalog? Then the answer is the catalog we already have.
 	if prev, err := LoadCatalogFile(s.catalogPath()); err == nil && prev.Version == CatalogVersion && unchanged(prev, cfg, results) {
@@ -148,7 +172,9 @@ func (s *Syncer) Sync(ctx context.Context, cfg Config) (*Catalog, error) {
 		st := cfg.Stores[i]
 		label := st.ChainName + " " + st.Branch
 		if r.err != nil {
+			smu.Lock()
 			skipped = append(skipped, fmt.Sprintf("%s: %v", label, r.err))
+			smu.Unlock()
 			s.emit(Event{Phase: "skip", Store: st.key(), Message: r.err.Error()})
 			continue
 		}
@@ -161,6 +187,9 @@ func (s *Syncer) Sync(ctx context.Context, cfg Config) (*Catalog, error) {
 				var items []Item
 				items, err = ParsePriceFile(f)
 				f.Close()
+				if err == nil && len(items) == 0 {
+					err = errors.New("the price file lists no products")
+				}
 				if err == nil {
 					sd := &StoreData{Store: st.toStore(r.file), Items: items}
 					if r.promoPath != "" {
@@ -181,6 +210,9 @@ func (s *Syncer) Sync(ctx context.Context, cfg Config) (*Catalog, error) {
 		}(i, r)
 	}
 	pwg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 
 	var stores []StoreData
 	var keys []string
@@ -273,6 +305,9 @@ func (s *Syncer) fetch(ctx context.Context, p Portal, st StoreRef, raw, kind str
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
+	if err == nil {
+		err = checkDownload(tmp)
+	}
 	if err != nil {
 		os.Remove(tmp)
 		return "", "", err
@@ -283,6 +318,51 @@ func (s *Syncer) fetch(ctx context.Context, p Portal, st StoreRef, raw, kind str
 	s.emit(Event{Phase: "download", Store: st.key(), File: f.Name, Bytes: n, Millis: time.Since(t).Milliseconds()})
 	pruneOld(raw, st.Chain+"_", st.StoreID, kind, dst)
 	return dst, f.Name, nil
+}
+
+// checkDownload rejects what a portal sends in place of a file (an empty body, an error page), so it
+// is not kept as this file and is downloaded again next time.
+func checkDownload(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	in, err := openXML(f)
+	if err != nil {
+		return err
+	}
+	head := make([]byte, 512)
+	n, err := io.ReadFull(in, head)
+	if n == 0 {
+		return fmt.Errorf("the portal sent an empty file: %w", err)
+	}
+	if low := bytes.ToLower(head[:n]); bytes.Contains(low, []byte("<!doctype html")) || bytes.Contains(low, []byte("<html")) {
+		return errors.New("the portal sent a web page instead of the file")
+	}
+	return nil
+}
+
+// maxStale is how long a branch's last download may stand in for one that cannot be fetched.
+const maxStale = 4 * 24 * time.Hour
+
+// cached returns the store's most recent download of one kind that is not older than maxStale.
+func cached(dir string, st StoreRef, kind string) (path, file string) {
+	prefix := st.Chain + "_"
+	ents, _ := os.ReadDir(dir)
+	var newest time.Time
+	for _, e := range ents {
+		name := e.Name()
+		if !strings.HasPrefix(name, prefix) || !forStore(name, st.StoreID) || !strings.Contains(name, kind) {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || time.Since(info.ModTime()) > maxStale || !info.ModTime().After(newest) {
+			continue
+		}
+		newest, path, file = info.ModTime(), filepath.Join(dir, name), strings.TrimPrefix(name, prefix)
+	}
+	return path, file
 }
 
 // pruneOld deletes this store's older downloads of one kind (PriceFull or PromoFull) so the phone doesn't fill up.

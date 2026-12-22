@@ -552,8 +552,8 @@ func BuildNotes(stores []StoreData, products [][]any) [][]PromoNote {
 			}
 			var codes []string
 			for _, c := range n.Codes {
-				if prices, ok := sold[c]; ok && prices[i] != nil {
-					codes = append(codes, c)
+				if key, ok := shelfKey(sold, sd.Store, c, i); ok {
+					codes = append(codes, key)
 				}
 			}
 			if len(codes) == 0 {
@@ -565,6 +565,21 @@ func BuildNotes(stores []StoreData, products [][]any) [][]PromoNote {
 		}
 	}
 	return out
+}
+
+// shelfKey finds the product a promotion's item code means at store i: the shared barcode, or else
+// the chain's own item, which the catalog keys "<chain>:<code>".
+func shelfKey(shelf map[string][]any, st Store, code string, i int) (string, bool) {
+	chain, _, ok := strings.Cut(st.ID, ":")
+	if !ok {
+		chain = st.Chain
+	}
+	for _, k := range [2]string{code, chain + ":" + code} {
+		if prices, ok := shelf[k]; ok && prices[i] != nil {
+			return k, true
+		}
+	}
+	return "", false
 }
 
 func BuildPromos(stores []StoreData, products [][]any) ([][]Promo, []PromoStats) {
@@ -600,12 +615,12 @@ func BuildPromos(stores []StoreData, products [][]any) ([][]Promo, []PromoStats)
 			}
 			var codes []string
 			var pairs map[float64][]string // second-item promos: price of the pair -> codes
-			for _, c := range pr.Codes {
-				prices, ok := shelf[c]
-				if !ok || prices[i] == nil {
+			for _, code := range pr.Codes {
+				c, ok := shelfKey(shelf, sd.Store, code, i)
+				if !ok {
 					continue
 				}
-				p := float64(prices[i].(int))
+				p := float64(shelf[c][i].(int))
 				if pr.second {
 					if pr.Value >= p { // the "discounted" second item costs as much as a full-price one
 						if dropped[pr.ID] == "" {

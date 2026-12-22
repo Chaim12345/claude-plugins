@@ -114,6 +114,17 @@ func TestCategorize(t *testing.T) {
 		"פסטה ברילה פנה רגטה":           "pantry",
 		"דוגלי גורים 3 ק\"ג":            "pets",
 		"חלב קרטון+פקק 3% תנובה 1 ליטר": "dairy",
+		"מלפפונים":                      "produce",
+		"לימונים":                       "produce",
+		"מלון":                          "produce",
+		"עגבניות לסלט":                  "produce",
+		"בצל יבש":                       "produce",
+		"פלפל שחור טחון 50 גרם":         "pantry",
+		"בצל מטוגן 100 גרם":             "pantry",
+		"עגבניות מרוסקות 800":           "pantry",
+		"מלפפונים במלח":                 "pantry",
+		"תות קפוא 800 גרם":              "frozen",
+		"אבטיח מסטיק":                   "snacks",
 	}
 	for name, want := range cases {
 		if got := Categorize(name); got != want {

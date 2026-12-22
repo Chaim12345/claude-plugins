@@ -74,15 +74,15 @@ func openXML(r io.Reader) (io.Reader, error) {
 	switch {
 	case len(head) >= 3 && head[0] == 0xEF && head[1] == 0xBB && head[2] == 0xBF:
 		br.Discard(3)
-		return br, nil
+		return clean(br), nil
 	case len(head) >= 2 && (head[0] == 0xFF && head[1] == 0xFE || head[0] == 0xFE && head[1] == 0xFF):
 		all, err := io.ReadAll(br)
 		if err != nil {
 			return nil, err
 		}
-		return bytes.NewReader(utf16ToUTF8(all)), nil
+		return clean(bufio.NewReader(bytes.NewReader(utf16ToUTF8(all)))), nil
 	}
-	return br, nil
+	return clean(br), nil
 }
 
 func utf16ToUTF8(b []byte) []byte {
