@@ -91,7 +91,7 @@ fun HomeScreen(nav: NavHostController) {
             if (h.regulars.isNotEmpty()) item {
                 SectionHead("הקבועים שלי", "מוצרים שהוספתם לסל בעבר")
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    h.regulars.forEach { it2 -> ItemRow(it2, { nav.openProduct(it2.code) }) { q -> scope.launch { Go.setQty(it2.code, q); Bus.poke() } } }
+                    h.regulars.forEach { it2 -> ItemRow(it2, { nav.openProduct(it2.code) }) { d -> scope.launch { Go.addQty(it2.code, d); Bus.poke() } } }
                 }
             }
             item {
@@ -115,7 +115,7 @@ fun DealRow(nav: NavHostController, title: String, sub: String, deals: List<Deal
         SectionHead(title, sub, "הכל") { nav.navigate("deals") { launchSingleTop = true } }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(deals, key = { it.code + it.where }) { d ->
-                DealCard(d, 180.dp, { nav.openProduct(d.code) }) { scope.launch { Go.setQty(d.code, (d.inCart + d.qty)); Bus.poke() } }
+                DealCard(d, 180.dp, { nav.openProduct(d.code) }) { scope.launch { Go.addQty(d.code, d.qty.toDouble()); Bus.poke() } }
             }
         }
     }
@@ -164,9 +164,9 @@ fun ProductsScreen(nav: NavHostController, startCat: String) {
             if (g == gen) rows = (rows + more).distinctBy { it.code } // distinct: a duplicate key would crash the list
         }
     }
-    val update: (String, Double) -> Unit = { code, qty ->
+    val update: (String, Double) -> Unit = { code, delta ->
         scope.launch {
-            Go.setQty(code, qty)
+            Go.addQty(code, delta)
             Bus.poke() // the effect above re-reads the loaded rows
         }
     }
@@ -205,7 +205,7 @@ fun ProductsScreen(nav: NavHostController, startCat: String) {
             Text("${"%,d".format(total)} מוצרים", color = P.ink2, fontSize = 13.sp)
         }
         LazyColumn(state = list, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(rows, key = { it.code }) { it2 -> ItemRow(it2, { nav.openProduct(it2.code) }) { qty -> update(it2.code, qty) } }
+            items(rows, key = { it.code }) { it2 -> ItemRow(it2, { nav.openProduct(it2.code) }) { d -> update(it2.code, d) } }
             if (rows.isEmpty() && st?.ready == true) item { Hint("לא מצאנו מוצר כזה. נסו מילה קצרה יותר, למשל ״קוטג״.") }
         }
     }
@@ -277,8 +277,8 @@ fun ProductScreen(nav: NavHostController, code: String) {
             }
         }
         Row(Modifier.fillMaxWidth().background(P.surface).padding(12.dp), horizontalArrangement = Arrangement.Center) {
-            if (p.qty > 0) Stepper(p.qty, p.weighted) { q -> scope.launch { Go.setQty(code, q); Bus.poke() } }
-            else Button(onClick = { scope.launch { Go.setQty(code, if (p.weighted) 0.5 else 1.0); Bus.poke() } }, Modifier.fillMaxWidth().height(48.dp)) { Text("הוספה לסל", fontWeight = FontWeight.Bold) }
+            if (p.qty > 0) Stepper(p.qty, p.weighted) { d -> scope.launch { Go.addQty(code, d); Bus.poke() } }
+            else Button(onClick = { scope.launch { Go.addQty(code, if (p.weighted) 0.5 else 1.0); Bus.poke() } }, Modifier.fillMaxWidth().height(48.dp)) { Text("הוספה לסל", fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -359,7 +359,7 @@ fun CartScreen(nav: NavHostController) {
                         Text(l.where + if (l.deal.isNotEmpty()) " · ${l.deal}" else "", fontSize = 12.sp, color = P.ink2, maxLines = 1)
                         if (l.cost.isNotEmpty()) Text("${l.cost} ₪", fontWeight = FontWeight.Bold, color = P.ink)
                     }
-                    Stepper(l.qty, l.weighted) { q -> scope.launch { Go.setQty(l.code, q); Bus.poke() } }
+                    Stepper(l.qty, l.weighted) { d -> scope.launch { Go.addQty(l.code, d); Bus.poke() } }
                 }
             }
         }
@@ -411,7 +411,7 @@ fun DealsScreen(nav: NavHostController) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().background(P.surface).padding(14.dp)) { Title("מבצעים") }
         if (v == null) { Loading("מסדר את המבצעים מכל הסניפים…") } else {
-        val add: (DealView) -> Unit = { d -> scope.launch { Go.setQty(d.code, d.inCart + d.qty); Bus.poke() } }
+        val add: (DealView) -> Unit = { d -> scope.launch { Go.addQty(d.code, d.qty.toDouble()); Bus.poke() } }
         LazyColumn(state = list, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Hint("כל חיסכון נמדד מול המחיר הרגיל הזול ביותר בסניפים שסביבכם, לכמות שהמבצע דורש." +

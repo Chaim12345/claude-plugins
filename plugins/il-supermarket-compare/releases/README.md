@@ -1,6 +1,15 @@
-# סל זול – Android build
+# סל זול – Android builds
 
-`salzol-android-arm64.apk` — release build for 64-bit ARM phones (nearly all phones from 2017 on).
+## `salzol-native.apk` — the current app (Go engine, native screens), version 2.1
+
+- 64-bit ARM phones. Built with `android/build-go.sh` (`TARGETS=android/arm64`) and `./gradlew assembleRelease`.
+- Signed with a release key that is kept outside this repository (set `SALZOL_KEYSTORE` and `SALZOL_KEYSTORE_PASSWORD` when building). **Versions before 2.1 were signed with throwaway keys, so uninstall the old app before installing this one; the cart, lists and settings are lost once.** Later versions signed with the same key install over it.
+- Builds and passes the Go tests. This build has not been run on a device or emulator.
+- Check the download against `SHA256SUMS`.
+
+## `salzol-android-arm64.apk` — the older React Native app
+
+Release build for 64-bit ARM phones (nearly all phones from 2017 on).
 
 - Built from the commit that added it (`git log -1 -- releases/`), with `scripts/build-go.sh android`, `npx expo prebuild -p android` and `./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a`.
 - Signed with the debug key, so it is for sideloading and testing, not the Play Store. Android may ask you to allow installs from this source.

@@ -86,12 +86,12 @@ fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
 
 /** − qty + ; minus at 1 (or 0.5 kg) removes. */
 @Composable
-fun Stepper(qty: Double, weighted: Boolean, onChange: (Double) -> Unit) {
+fun Stepper(qty: Double, weighted: Boolean, onStep: (Double) -> Unit) {
     val step = if (weighted) 0.5 else 1.0
     Row(Modifier.background(P.brandSoft, CircleShape).padding(2.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { onChange(qty - step) }, Modifier.size(36.dp).semantics { contentDescription = "פחות" }) { Icon(Icons.Outlined.Remove, null, tint = P.brand) }
+        IconButton(onClick = { onStep(-step) }, Modifier.size(36.dp).semantics { contentDescription = "פחות" }) { Icon(Icons.Outlined.Remove, null, tint = P.brand) }
         Text(if (weighted) "${fmtQty(qty)} ק״ג" else fmtQty(qty), fontWeight = FontWeight.Bold, color = P.ink, modifier = Modifier.widthIn(min = 28.dp))
-        IconButton(onClick = { onChange(qty + step) }, Modifier.size(36.dp).semantics { contentDescription = "עוד אחד" }) { Icon(Icons.Outlined.Add, null, tint = P.brand) }
+        IconButton(onClick = { onStep(step) }, Modifier.size(36.dp).semantics { contentDescription = "עוד אחד" }) { Icon(Icons.Outlined.Add, null, tint = P.brand) }
     }
 }
 
@@ -106,7 +106,7 @@ fun AddButton(onClick: () -> Unit) {
 
 /** A product in a list: photo, name, where it's cheapest, unit price, deal; price and add on the left. */
 @Composable
-fun ItemRow(it: ItemView, onOpen: () -> Unit, onQty: (Double) -> Unit) {
+fun ItemRow(it: ItemView, onOpen: () -> Unit, onStep: (Double) -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(P.surface, Round).clickable(onClick = onOpen).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -123,7 +123,7 @@ fun ItemRow(it: ItemView, onOpen: () -> Unit, onQty: (Double) -> Unit) {
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (it.price.isNotEmpty()) PriceTag(it.price) else Text("אין מחיר במחירון", fontSize = 12.sp, color = P.ink2, fontWeight = FontWeight.Bold)
-            if (it.qty > 0) Stepper(it.qty, it.weighted, onQty) else AddButton { onQty(if (it.weighted) 0.5 else 1.0) }
+            if (it.qty > 0) Stepper(it.qty, it.weighted, onStep) else AddButton { onStep(if (it.weighted) 0.5 else 1.0) }
         }
     }
 }

@@ -392,6 +392,18 @@ func (e *Engine) Geocode(q string) (lat, lon float64, ok bool, err error) {
 func (e *Engine) SetQty(code string, q float64) int {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	return e.setQty(code, q)
+}
+
+// AddQty changes a cart quantity by delta, so quick taps add up instead of overwriting each other
+// with what the screen last showed.
+func (e *Engine) AddQty(code string, delta float64) int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.setQty(code, e.st.Cart[code]+delta)
+}
+
+func (e *Engine) setQty(code string, q float64) int {
 	if q <= 0 {
 		delete(e.st.Cart, code)
 	} else {

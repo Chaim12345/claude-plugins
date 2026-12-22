@@ -130,7 +130,7 @@ fun WatchScreen(nav: NavHostController) {
         if (l == null) Loading("טוען…") else LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { Hint("נודיע כשמוצר שאתם עוקבים אחריו מוזל באחד הסניפים שבהשוואה. להוספה: העין בדף המוצר.") }
             if (l.isEmpty()) item { Hint("עוד לא עוקבים אחרי מוצרים.") }
-            items(l, key = { it.code }) { it2 -> ItemRow(it2, { nav.openProduct(it2.code) }) { q -> scope.launch { Go.setQty(it2.code, q); Bus.poke() } } }
+            items(l, key = { it.code }) { it2 -> ItemRow(it2, { nav.openProduct(it2.code) }) { d -> scope.launch { Go.addQty(it2.code, d); Bus.poke() } } }
         }
     }
 }
@@ -143,6 +143,12 @@ fun ListsScreen(nav: NavHostController) {
     val st = engineState { Go.status() }
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) } // question to what it does
+    confirm?.let { (question, act) ->
+        AlertDialog(onDismissRequest = { confirm = null }, title = { Text(question) },
+            confirmButton = { TextButton(onClick = { confirm = null; act() }) { Text("כן") } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("ביטול") } })
+    }
     Column(Modifier.fillMaxSize()) {
         Header(nav, "רשימות שמורות")
         LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -161,11 +167,14 @@ fun ListsScreen(nav: NavHostController) {
                             Text(x.name, fontWeight = FontWeight.Bold, color = P.ink)
                             Text("${x.count} מוצרים · ${x.at}", fontSize = 12.sp, color = P.ink2)
                         }
-                        IconButton(onClick = { scope.launch { Go.deleteList(x.id); Bus.poke() } }) { Icon(Icons.Outlined.Delete, "מחיקה", tint = P.ink2) }
+                        IconButton(onClick = { confirm = "למחוק את ״${x.name}״?" to { scope.launch { Go.deleteList(x.id); Bus.poke() }; Unit } }) { Icon(Icons.Outlined.Delete, "מחיקה", tint = P.ink2) }
                     }
                     if (x.names.isNotEmpty()) Text(x.names.joinToString(" · "), fontSize = 12.5.sp, color = P.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { scope.launch { Go.loadList(x.id, false); Bus.poke(); nav.navigate("cart") } }) { Text("לסל במקום הנוכחי") }
+                        Button(onClick = {
+                            val replace: () -> Unit = { scope.launch { Go.loadList(x.id, false); Bus.poke(); nav.navigate("cart") } }
+                            if ((st?.cartCount ?: 0) > 0) confirm = "להחליף את הסל הנוכחי?" to replace else replace()
+                        }) { Text("לסל במקום הנוכחי") }
                         OutlinedButton(onClick = { scope.launch { Go.loadList(x.id, true); Bus.poke(); nav.navigate("cart") } }) { Text("להוסיף לסל") }
                     }
                 }
@@ -216,7 +225,7 @@ fun ShopScreen(nav: NavHostController, startStore: String) {
         }
     }
     if (pick && v != null) AlertDialog(onDismissRequest = { pick = false }, title = { Text("באיזה סניף?") }, confirmButton = {}, text = {
-        Column { v.stores.forEach { s -> TextButton(onClick = { storeId = s.id; pick = false }) { Text(s.label) } } }
+        LazyColumn { items(v.stores) { s -> TextButton(onClick = { storeId = s.id; pick = false }) { Text(s.label) } } }
     })
 }
 

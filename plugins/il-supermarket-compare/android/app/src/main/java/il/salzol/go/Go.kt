@@ -33,7 +33,7 @@ object Go {
         DealsView(JSONObject(Droid.deals(req.toString())))
     }
 
-    suspend fun setQty(code: String, q: Double) = io { Droid.setQty(code, q).toInt() }
+    suspend fun addQty(code: String, delta: Double) = io { Droid.addQty(code, delta).toInt() }
     suspend fun clearCart() = io { Droid.clearCart() }
     suspend fun toggleStore(id: String) = io { Droid.toggleStore(id) }
     suspend fun setClub(chain: String, on: Boolean) = io { Droid.setClub(chain, on) }

@@ -1,7 +1,22 @@
+import java.util.zip.ZipFile
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// Package only the processors the Go engine was built for: on any other the app installs, then crashes.
+val engineAbis: List<String> = file("libs/salzol.aar").takeIf { it.exists() }?.let { aar ->
+    ZipFile(aar).use { zip ->
+        zip.entries().asSequence().map { it.name }
+            .filter { it.startsWith("jni/") && it.endsWith("/libgojni.so") }
+            .map { it.split("/")[1] }.toList()
+    }
+} ?: listOf("arm64-v8a")
+
+// Releases must all be signed with one key, or a phone cannot update the app. The key stays outside
+// the repository; without it the build falls back to this machine's debug key.
+val releaseKeystore: String? = System.getenv("SALZOL_KEYSTORE")
 
 android {
     namespace = "il.salzol.go"
@@ -10,8 +25,17 @@ android {
         applicationId = "il.salzol.go" // next to the React Native app (il.salzol.app) while both exist
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "2.0"
+        versionCode = System.getenv("SALZOL_VERSION_CODE")?.toInt() ?: 2
+        versionName = "2.1"
+        ndk { abiFilters += engineAbis }
+    }
+    signingConfigs {
+        if (releaseKeystore != null) create("release") {
+            storeFile = file(releaseKeystore)
+            storePassword = System.getenv("SALZOL_KEYSTORE_PASSWORD")
+            keyAlias = "salzol"
+            keyPassword = System.getenv("SALZOL_KEYSTORE_PASSWORD")
+        }
     }
     buildFeatures { compose = true }
     buildTypes {
@@ -19,7 +43,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
         }
     }
 }
