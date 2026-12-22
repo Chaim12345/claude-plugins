@@ -24,6 +24,14 @@ Checked 2026-12-22 against Google's pages. Nothing here was tried on a device.
 | Remind near a supermarket | Geofencing (Play services) | Needs background location permission. |
 | Protect the AI key | Android Keystore | |
 
+## Google's apps and cloud
+
+| Route | Works for | Limit |
+| --- | --- | --- |
+| Gemini API with the user's key (already in settings) | Fully automatic receipt or note reading, result comes back to the app | The photo leaves the phone. On the unpaid tier Google [may use it to improve products and people may review it](https://ai.google.dev/gemini-api/docs/logs-policy). |
+| Share to the Gemini app | No key needed | No documented way to get the answer back: the user copies it or shares it into the app. Whether it takes a photo and a question together is untested. |
+| Google Lens | Reading text by hand | Found no documented API that returns text to another app. |
+
 ## Not now
 
 - **Gemini Nano:** device coverage and no stated Hebrew support.
