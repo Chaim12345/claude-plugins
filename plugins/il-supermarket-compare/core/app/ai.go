@@ -115,7 +115,7 @@ func (e *Engine) RunCheck() {
 	if !c.Usable() {
 		return
 	}
-	deals := e.dealsNow()
+	deals := e.dealsNow().all
 	if len(deals) == 0 {
 		return
 	}

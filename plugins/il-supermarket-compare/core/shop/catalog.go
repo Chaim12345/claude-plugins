@@ -40,6 +40,23 @@ func FromCatalog(c *core.Catalog, recs map[string]*Record, cur ...*Curation) (*I
 	if err := json.Unmarshal(raw, &rows); err != nil {
 		return nil, err
 	}
+	return index(c, rows, recs, cur...)
+}
+
+// Load indexes a stored catalog.json, decoding its products once. The Index's Cat has everything
+// but the products, which live in the Index.
+func Load(b []byte, recs map[string]*Record, cur ...*Curation) (*Index, error) {
+	var file struct {
+		core.Catalog
+		Products [][]json.RawMessage `json:"products"` // hides Catalog.Products
+	}
+	if err := json.Unmarshal(b, &file); err != nil {
+		return nil, err
+	}
+	return index(&file.Catalog, file.Products, recs, cur...)
+}
+
+func index(c *core.Catalog, rows [][]json.RawMessage, recs map[string]*Record, cur ...*Curation) (*Index, error) {
 	ix := &Index{Cat: c, ByCode: make(map[string]*Product, len(rows)), Stores: c.Stores, words: map[string][]int32{}, Built: time.Now()}
 	for _, s := range c.Stores {
 		k, _, _ := strings.Cut(s.ID, ":")

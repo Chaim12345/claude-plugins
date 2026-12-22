@@ -81,8 +81,10 @@ type Engine struct {
 	mu       sync.RWMutex
 	st       State
 	ix       *shop.Index
-	deals    []*shop.Deal // every deal at the active branches, the model's answers applied
+	deals    *dealSet // the deals at the active branches, the model's answers applied
 	dealsKey string
+	todoMu   sync.Mutex
+	todo     catalogTodo
 	store    *ai.Store
 	verdicts *ai.Verdicts
 
@@ -175,22 +177,18 @@ func (e *Engine) loadCatalog(afterSync bool) {
 	if err != nil {
 		return
 	}
-	var c core.Catalog
-	if json.Unmarshal(b, &c) != nil {
-		return
-	}
 	e.mu.Lock()
 	e.building = true
 	cur := e.st.Cur.Clone()
 	e.mu.Unlock()
-	ix, err := shop.FromCatalog(&c, e.store.Records(), cur)
+	ix, err := shop.Load(b, e.store.Records(), cur)
 	e.mu.Lock()
 	e.building = false
 	if err == nil {
 		old := e.ix
 		e.ix, e.deals, e.dealsKey = ix, nil, ""
 		e.remapAliases(ix.Alias)
-		if afterSync && old != nil && old.Cat.GeneratedAt != c.GeneratedAt {
+		if afterSync && old != nil && old.Cat.GeneratedAt != ix.Cat.GeneratedAt {
 			e.diff(old, ix) // which prices moved, and notices for watched products
 			e.save()
 		}
@@ -219,14 +217,19 @@ func (e *Engine) active() []int {
 	return out
 }
 
-// dealsNow: the deals at the active branches, built once per catalog / branches / club cards.
-func (e *Engine) dealsNow() []*shop.Deal {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if e.ix == nil {
-		return nil
-	}
-	act := e.active()
+// dealSet is what the screens derive from one build of the deals, so that a tap does not redo it.
+type dealSet struct {
+	ix          *shop.Index
+	all         []*shop.Deal
+	one         []*shop.Deal // one per chain and product
+	best, stock []*shop.Deal
+	checked     int // flagged "check at the till" that are still real
+
+	indexOnce sync.Once
+	index     []IndexRow // price index per branch, filled when Home first asks
+}
+
+func (e *Engine) dealsCacheKey() string {
 	var club []string
 	for k, v := range e.st.Club {
 		if v {
@@ -234,10 +237,37 @@ func (e *Engine) dealsNow() []*shop.Deal {
 		}
 	}
 	sort.Strings(club)
-	key := strings.Join(e.st.Off, ",") + "|" + strings.Join(club, ",")
-	if e.deals == nil || e.dealsKey != key {
-		e.deals, e.dealsKey = e.ix.BuildDeals(act, e.st.Club, time.Now()), key
-		e.verdicts.Apply(e.deals, time.Now())
+	return strings.Join(e.st.Off, ",") + "|" + strings.Join(club, ",")
+}
+
+// dealsNow: the deals at the active branches, built once per catalog / branches / club cards.
+func (e *Engine) dealsNow() *dealSet {
+	// the usual case needs only the read lock, so screens don't queue behind each other
+	e.mu.RLock()
+	d := e.deals
+	fresh := d != nil && d.ix == e.ix && e.dealsKey == e.dealsCacheKey()
+	e.mu.RUnlock()
+	if fresh {
+		return d
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.ix == nil {
+		return &dealSet{}
+	}
+	key := e.dealsCacheKey()
+	if e.deals == nil || e.deals.ix != e.ix || e.dealsKey != key {
+		now := time.Now()
+		d := &dealSet{ix: e.ix, all: e.ix.BuildDeals(e.active(), e.st.Club, now)}
+		e.verdicts.Apply(d.all, now)
+		d.one = shop.OnePerChainProduct(d.all)
+		d.best, d.stock = shop.BestOfWeek(d.one, 10, 3), shop.StockUp(d.one, 10)
+		for _, x := range d.all {
+			if x.Confidence == "check" && x.Verdict == "real" && x.AI != "no" {
+				d.checked++
+			}
+		}
+		e.deals, e.dealsKey = d, key
 	}
 	return e.deals
 }

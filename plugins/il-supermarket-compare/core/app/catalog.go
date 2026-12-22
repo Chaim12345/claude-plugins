@@ -97,8 +97,7 @@ func (e *Engine) Catalog() CatalogView {
 	if e.ix == nil {
 		return v
 	}
-	v.NameTodo = len(e.ix.NameCandidates(cur))
-	v.LinkTodo = len(e.ix.LinkCandidates(cur, linkCandidateMax))
+	v.NameTodo, v.LinkTodo = e.todoCounts()
 	for code, name := range cur.Names {
 		p := e.ix.ByCode[code]
 		if p == nil {
@@ -146,6 +145,23 @@ func (e *Engine) Catalog() CatalogView {
 		return a.Key < b.Key
 	})
 	return v
+}
+
+// catalogTodo is how much is left for the catalog tools, counted once per index: every curation
+// change rebuilds the index, and finding the candidates is too slow to repeat on each progress event.
+type catalogTodo struct {
+	ix           *shop.Index
+	names, links int
+}
+
+// todoCounts is called with e.mu held for reading.
+func (e *Engine) todoCounts() (names, links int) {
+	e.todoMu.Lock()
+	defer e.todoMu.Unlock()
+	if e.todo.ix != e.ix {
+		e.todo = catalogTodo{e.ix, len(e.ix.NameCandidates(e.st.Cur)), len(e.ix.LinkCandidates(e.st.Cur, linkCandidateMax))}
+	}
+	return e.todo.names, e.todo.links
 }
 
 // curApply changes the curation under the lock and rebuilds the index so the screens show it.

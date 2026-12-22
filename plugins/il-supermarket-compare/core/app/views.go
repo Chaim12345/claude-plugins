@@ -581,15 +581,8 @@ type DealsView struct {
 	Chains  []LabelN   `json:"chains"`
 }
 
-func (e *Engine) Deals(r DealsReq) DealsView {
-	all := e.dealsNow()
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-	v := DealsView{Items: []DealView{}, Best: []DealView{}, StockUp: []DealView{}, Mine: []DealView{}, Chains: []LabelN{}}
-	if e.ix == nil {
-		return v
-	}
-	now := time.Now()
+// mineCodes: what this shopper buys, has in the cart or follows.
+func (e *Engine) mineCodes() map[string]bool {
 	mine := map[string]bool{}
 	for c := range e.st.Freq {
 		mine[c] = true
@@ -600,11 +593,46 @@ func (e *Engine) Deals(r DealsReq) DealsView {
 	for _, c := range e.st.Watch {
 		mine[c] = true
 	}
+	return mine
+}
+
+// highlights are the best deals of the week and the deals on the shopper's own products.
+func (e *Engine) highlights(set *dealSet, mine map[string]bool, now time.Time) (best, own []DealView) {
+	best, own = []DealView{}, []DealView{}
+	for _, d := range set.best {
+		best = append(best, e.dealView(d, now))
+	}
+	var theirs []*shop.Deal // only their products: no need to rank the whole list
+	for _, d := range set.one {
+		if mine[d.P.Code] && d.Verdict != "notCheapest" {
+			theirs = append(theirs, d)
+		}
+	}
+	seen := map[string]bool{}
+	for _, d := range shop.FilterDeals(theirs, shop.DealFilter{Sort: "useful", Mine: mine}, now) {
+		if !seen[d.P.Code] && len(own) < 12 {
+			seen[d.P.Code] = true
+			own = append(own, e.dealView(d, now))
+		}
+	}
+	return best, own
+}
+
+func (e *Engine) Deals(r DealsReq) DealsView {
+	set := e.dealsNow()
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	v := DealsView{Items: []DealView{}, Best: []DealView{}, StockUp: []DealView{}, Mine: []DealView{}, Chains: []LabelN{}}
+	if e.ix == nil {
+		return v
+	}
+	now := time.Now()
+	mine := e.mineCodes()
 	minSave := 100
 	if r.Small {
 		minSave = 0
 	}
-	list := shop.FilterDeals(all, shop.DealFilter{Cat: r.Cat, Chain: r.Chain, OnlyReal: r.OnlyReal, MinSave: minSave, Sort: r.Sort, Mine: mine}, now)
+	list := shop.FilterDeals(set.one, shop.DealFilter{Cat: r.Cat, Chain: r.Chain, OnlyReal: r.OnlyReal, MinSave: minSave, Sort: r.Sort, Mine: mine}, now)
 	v.Total = len(list)
 	limit := r.Limit
 	if limit <= 0 {
@@ -614,21 +642,9 @@ func (e *Engine) Deals(r DealsReq) DealsView {
 		v.Items = append(v.Items, e.dealView(list[i], now))
 	}
 	if r.Offset == 0 {
-		for _, d := range shop.BestOfWeek(all, 10, 3) {
-			v.Best = append(v.Best, e.dealView(d, now))
-		}
-		for _, d := range shop.StockUp(all, 10) {
+		v.Best, v.Mine = e.highlights(set, mine, now)
+		for _, d := range set.stock {
 			v.StockUp = append(v.StockUp, e.dealView(d, now))
-		}
-		seen := map[string]bool{}
-		for _, d := range shop.FilterDeals(all, shop.DealFilter{MinSave: 0, Sort: "useful", Mine: mine}, now) {
-			if mine[d.P.Code] && !seen[d.P.Code] && d.Verdict != "notCheapest" {
-				seen[d.P.Code] = true
-				v.Mine = append(v.Mine, e.dealView(d, now))
-				if len(v.Mine) >= 12 {
-					break
-				}
-			}
 		}
 		chains := map[string]string{}
 		var keys []string
@@ -646,11 +662,7 @@ func (e *Engine) Deals(r DealsReq) DealsView {
 		for _, k := range keys {
 			v.Chains = append(v.Chains, LabelN{ID: k, Label: chains[k]})
 		}
-		for _, d := range all {
-			if d.Confidence == "check" && d.Verdict == "real" && d.AI != "no" {
-				v.Checked++
-			}
-		}
+		v.Checked = set.checked
 	}
 	return v
 }
@@ -670,6 +682,7 @@ type IndexRow struct {
 	Store string  `json:"store"`
 	Pct   int     `json:"pct"` // vs the typical price of the same products; negative = cheaper
 	Km    float64 `json:"km"`
+	store int
 }
 
 func (e *Engine) Home() HomeView {
@@ -677,11 +690,14 @@ func (e *Engine) Home() HomeView {
 	if !v.Status.Ready {
 		return v
 	}
-	d := e.Deals(DealsReq{Limit: 1})
-	v.Best, v.Mine = d.Best, d.Mine
+	set := e.dealsNow()
 	e.mu.RLock()
 	defer e.mu.RUnlock()
+	if e.ix == nil {
+		return v
+	}
 	act, now := e.active(), time.Now()
+	v.Best, v.Mine = e.highlights(set, e.mineCodes(), now)
 	// my regulars: the products put in a cart most often
 	type fc struct {
 		c string
@@ -702,7 +718,13 @@ func (e *Engine) Home() HomeView {
 			break
 		}
 	}
-	v.Cheapest = e.priceIndex(act)
+	if set.ix == e.ix {
+		set.indexOnce.Do(func() { set.index = e.priceIndex(act) })
+		for _, row := range set.index {
+			row.Km = e.km(e.ix.Stores[row.store]) // the place may have changed since
+			v.Cheapest = append(v.Cheapest, row)
+		}
+	}
 	if len(e.st.Cart) > 0 {
 		cmp := e.ix.Compare(e.st.Cart, act, e.st.Club, now)
 		if len(cmp.Rows) > 0 {
@@ -748,7 +770,7 @@ func (e *Engine) priceIndex(act []int) []IndexRow {
 		for _, x := range l {
 			sum += x
 		}
-		out = append(out, IndexRow{Store: e.ix.StoreName(i), Pct: int(math.Round((math.Exp(sum/float64(len(l))) - 1) * 100)), Km: e.km(e.ix.Stores[i])})
+		out = append(out, IndexRow{Store: e.ix.StoreName(i), Pct: int(math.Round((math.Exp(sum/float64(len(l))) - 1) * 100)), Km: e.km(e.ix.Stores[i]), store: i})
 	}
 	sort.SliceStable(out, func(a, b int) bool { return out[a].Pct < out[b].Pct })
 	return out

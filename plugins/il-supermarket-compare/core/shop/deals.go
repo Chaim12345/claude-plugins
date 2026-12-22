@@ -1,7 +1,9 @@
 package shop
 
 import (
+	"cmp"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -324,9 +326,25 @@ func FilterDeals(all []*Deal, f DealFilter, now time.Time) []*Deal {
 			return out[a].End.Before(out[b].End)
 		})
 	default:
-		sort.SliceStable(out, func(a, b int) bool { return out[a].Score(f.Mine, now) > out[b].Score(f.Mine, now) })
+		sortByScore(out, f.Mine, now)
 	}
 	return out
+}
+
+// sortByScore scores each deal once: a sort comparator would do it some twenty times per deal.
+func sortByScore(deals []*Deal, mine map[string]bool, now time.Time) {
+	type scored struct {
+		d *Deal
+		s float64
+	}
+	list := make([]scored, len(deals))
+	for i, d := range deals {
+		list[i] = scored{d, d.Score(mine, now)}
+	}
+	slices.SortStableFunc(list, func(a, b scored) int { return cmp.Compare(b.s, a.s) })
+	for i, x := range list {
+		deals[i] = x.d
+	}
 }
 
 // BestOfWeek: real, trusted deals with the deepest discount, at most perCat per category and one
